@@ -430,7 +430,7 @@ class OpenF1 {
 
 class GeminiCommentary {
   // Model adı zamanla değişebilir; gerekirse burayı güncelle.
-  static const _model = 'gemini-2.5-flash';
+  static const _model = 'gemini-3.5-flash-lite';
 
   static Future<Commentary?> generate(Json context) async {
     final key = dotenv.env['GEMINI_API_KEY'] ?? '';
