@@ -2,7 +2,7 @@ name: eureka
 description: "A new Flutter project."
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 
-version: 1.0.0+1
+version: 1.1.0+1
 
 environment:
   sdk: ^3.13.5
@@ -34,7 +34,10 @@ dependencies:
   flutter_dotenv: ^6.0.1
   geolocator: ^14.1.2
   shared_preferences: ^2.5.6
+  package_info_plus:
   webview_flutter: ^4.14.1
+  path_provider: ^2.1.0
+  open_filex: ^4.5.0
 dev_dependencies:
   flutter_test:
     sdk: flutter
