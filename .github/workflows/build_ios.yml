@@ -1,91 +1,40 @@
-name: Build & Sign iOS IPA
+name: Build Unsigned iOS IPA
 
 on:
   workflow_dispatch:
-    inputs:
-      apple_id:
-        description: 'Apple ID (E-posta)'
-        required: true
-      apple_password:
-        description: 'Apple ID Parolası'
-        required: true
-      device_udid:
-        description: 'iPhone UDID Numarası'
-        required: true
 
 jobs:
-  build-and-sign:
+  build:
     runs-on: macos-latest
 
     steps:
-      - name: Checkout Repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - name: Set up Flutter
-        uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@v2
         with:
-          channel: 'stable'
+          channel: stable
           cache: true
 
-      - name: Ensure .env exists
+      - name: Create .env
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
           if [ ! -f .env ]; then
-            echo "GEMINI_API_KEY=dummy_key_for_build" > .env
+            echo "GEMINI_API_KEY=$GEMINI_API_KEY" > .env
           fi
 
-      - name: Install Dependencies
-        run: flutter pub get
+      - run: flutter pub get
 
-      - name: Setup Fastlane & Development Certificate
-        env:
-          FASTLANE_USER: ${{ github.event.inputs.apple_id }}
-          FASTLANE_PASSWORD: ${{ github.event.inputs.apple_password }}
+      - run: flutter build ios --release --no-codesign
+
+      - name: Package IPA
         run: |
-          # Keychain oluştur
-          security create-keychain -p "" build.keychain
-          security default-keychain -s build.keychain
-          security unlock-keychain -p "" build.keychain
-          security set-keychain-settings -t 3600 -u build.keychain
+          mkdir Payload
+          cp -r build/ios/iphoneos/Runner.app Payload/
+          zip -r Eureka-unsigned.ipa Payload
 
-          # Fastlane sigh ile profili indir / oluştur
-          bundle exec fastlane sigh development \
-            --username "${{ github.event.inputs.apple_id }}" \
-            --app_identifier "com.mete.eurekaapp" \
-            --force \
-            --ignore_profiles \
-            || true
-
-      - name: Build and Sign via Xcode
-        run: |
-          cd ios
-          # Runner projesini derle
-          flutter build ios --release --no-codesign
-          cd ..
-
-      - name: Install zsign tool
-        run: brew install zsign
-
-      - name: Sign IPA with Downloaded Profile
-        run: |
-          mkdir -p Payload
-          APP_PATH=$(find build/ios -name "Runner.app" -type d | head -n 1)
-          cp -r "$APP_PATH" Payload/
-          zip -r Unsigned.ipa Payload
-
-          # İndirilen provisioning profilini bul
-          PROV_PROFILE=$(find . -name "*.mobileprovision" | head -n 1)
-
-          if [ -n "$PROV_PROFILE" ]; then
-            echo "Profil bulundu: $PROV_PROFILE"
-            zsign -m "$PROV_PROFILE" -o Eureka-Signed.ipa Unsigned.ipa
-          else
-            echo "Profil doğrudan indirilemedi, Ad-Hoc imzalanıyor..."
-            zsign -o Eureka-Signed.ipa Unsigned.ipa
-          fi
-
-      - name: Upload Signed IPA
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
-          name: Eureka-iOS-Signed
-          path: Eureka-Signed.ipa
+          name: Eureka-iOS-unsigned
+          path: Eureka-unsigned.ipa
           retention-days: 7
