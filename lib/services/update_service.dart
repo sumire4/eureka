@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:open_filex/open_filex.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -170,4 +171,53 @@ class UpdateException implements Exception {
   const UpdateException(this.message);
   @override
   String toString() => message;
+}
+
+/// Profil ekranındaki güncelleme kartı ve rozeti için paylaşılan durum.
+/// Arka planda denetler; UpdaterView de sonucunu buraya yazar, böylece
+/// iki ekran aynı bilgiyi gösterir.
+class UpdateStatus extends ChangeNotifier {
+  UpdateStatus._();
+  static final UpdateStatus instance = UpdateStatus._();
+
+  /// GitHub anonim API sınırı saatte 60 istek; sık sık sormayalım.
+  static const _minInterval = Duration(minutes: 10);
+
+  bool checking = false;
+  UpdateCheckResult? result;
+  String? error;
+  DateTime? lastChecked;
+
+  bool get hasUpdate => result?.hasUpdate ?? false;
+
+  Future<void> refresh({bool force = false}) async {
+    if (checking) return;
+    final last = lastChecked;
+    if (!force && last != null && DateTime.now().difference(last) < _minInterval) {
+      return;
+    }
+
+    checking = true;
+    error = null;
+    notifyListeners();
+    try {
+      result = await UpdateService.check();
+      lastChecked = DateTime.now();
+    } catch (e) {
+      error = e is UpdateException
+          ? e.message
+          : 'Güncellemeler denetlenemedi.';
+    } finally {
+      checking = false;
+      notifyListeners();
+    }
+  }
+
+  /// UpdaterView kendi denetiminin sonucunu paylaşır.
+  void record(UpdateCheckResult r) {
+    result = r;
+    error = null;
+    lastChecked = DateTime.now();
+    notifyListeners();
+  }
 }

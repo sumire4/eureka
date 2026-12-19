@@ -45,6 +45,7 @@ class _UpdaterViewState extends State<UpdaterView> {
     });
     try {
       final r = await UpdateService.check();
+      UpdateStatus.instance.record(r); // profil ekranındaki rozet de güncellensin
       if (!mounted) return;
       setState(() {
         _result = r;

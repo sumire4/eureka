@@ -2,10 +2,12 @@ import 'package:flutter/cupertino.dart';
 
 import '../../data/f1_grid.dart';
 import '../../services/profile_store.dart';
+import '../../services/update_service.dart';
 import '../../widgets/ios_glass_dialog.dart';
 import '../../widgets/liquid_glass_list.dart';
 import 'edit_profile_view.dart';
 import 'settings_view.dart';
+import 'updater_view.dart';
 
 class ProfileView extends StatefulWidget {
   const ProfileView({super.key});
@@ -17,10 +19,56 @@ class ProfileView extends StatefulWidget {
 class _ProfileViewState extends State<ProfileView> {
   final _store = ProfileStore.instance;
 
+  final _updates = UpdateStatus.instance;
+
   @override
   void initState() {
     super.initState();
-    _store.load();
+    _store.load().then((_) {
+      // Ayarlardan kapatılmadıysa güncellemeyi arka planda denetle.
+      if (mounted && _store.autoUpdateCheck) _updates.refresh();
+    });
+  }
+
+  void _openUpdater() {
+    Navigator.of(context).push(
+      CupertinoPageRoute(builder: (_) => const UpdaterView()),
+    );
+  }
+
+  /// iOS Ayarlar'daki "Yazılım Güncelleme" satırı: rozet + durum.
+  Widget _buildUpdateTile() {
+    final latest = _updates.result?.latest;
+    final available = _updates.hasUpdate && latest != null;
+
+    final Widget trailing;
+    if (available) {
+      trailing = const Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _UpdateBadge(count: 1),
+          SizedBox(width: 8),
+          CupertinoListTileChevron(),
+        ],
+      );
+    } else if (_updates.checking && _updates.result == null) {
+      trailing = const CupertinoActivityIndicator();
+    } else if (_updates.result != null) {
+      trailing = const ValueTrailing('Güncel');
+    } else if (_updates.error != null) {
+      trailing = const ValueTrailing('Denetlenemedi');
+    } else {
+      trailing = const CupertinoListTileChevron();
+    }
+
+    return IosGlassTile(
+      icon: CupertinoIcons.arrow_down_circle_fill,
+      iconColor: available ? AppUpdateColors.badge : CupertinoColors.systemGrey,
+      title: 'Yazılım Güncelleme',
+      subtitle: available ? 'F1 App ${latest!.version} kullanıma hazır' : null,
+      trailing: trailing,
+      onTap: _openUpdater,
+    );
   }
 
   void _openEdit() {
@@ -57,10 +105,13 @@ class _ProfileViewState extends State<ProfileView> {
   Widget build(BuildContext context) {
     return CupertinoPageScaffold(
       child: ListenableBuilder(
-        listenable: _store,
+        listenable: Listenable.merge([_store, _updates]),
         builder: (context, _) {
           final accent = teamColor(_store.favoriteTeam);
           final driverTeam = teamOfDriver(_store.favoriteDriver);
+          // Koyu modda çok koyu takım renkleri (Cadillac) kaybolmasın.
+          final accentTile = _legible(context, accent);
+          final driverTile = _legible(context, teamColor(driverTeam ?? ''));
 
           return CustomScrollView(
             physics: const BouncingScrollPhysics(
@@ -96,7 +147,37 @@ class _ProfileViewState extends State<ProfileView> {
                 ),
               ),
 
-              // 3. Uygulama
+              // 2. Yazılım güncelleme (iOS Ayarlar'daki gibi profil kartının hemen altında)
+              SliverToBoxAdapter(
+                child: IosGlassSection(
+                  children: [_buildUpdateTile()],
+                ),
+              ),
+
+              // 3. Favoriler
+              SliverToBoxAdapter(
+                child: IosGlassSection(
+                  header: 'Favoriler',
+                  children: [
+                    IosGlassTile(
+                      icon: CupertinoIcons.flag_fill,
+                      iconColor: accentTile,
+                      title: 'Favori Takım',
+                      trailing: ValueTrailing(_store.favoriteTeam),
+                      onTap: _openEdit,
+                    ),
+                    IosGlassTile(
+                      icon: CupertinoIcons.person_fill,
+                      iconColor: driverTile,
+                      title: 'Favori Pilot',
+                      trailing: ValueTrailing(_store.favoriteDriver),
+                      onTap: _openEdit,
+                    ),
+                  ],
+                ),
+              ),
+
+              // 4. Uygulama
               SliverToBoxAdapter(
                 child: IosGlassSection(
                   children: [
@@ -118,7 +199,7 @@ class _ProfileViewState extends State<ProfileView> {
                 ),
               ),
 
-              // 4. Çıkış Yap
+              // 5. Çıkış Yap
               SliverToBoxAdapter(
                 child: IosGlassSection(
                   children: [
@@ -145,6 +226,47 @@ class _ProfileViewState extends State<ProfileView> {
             ],
           );
         },
+      ),
+    );
+  }
+}
+
+/// Güncelleme rozeti için ortak renk.
+class AppUpdateColors {
+  static const badge = Color(0xFFE10600);
+}
+
+/// Koyu modda çok koyu bir rengi, simgenin okunabileceği kadar açar.
+Color _legible(BuildContext context, Color c) {
+  final isDark = CupertinoTheme.brightnessOf(context) == Brightness.dark;
+  if (isDark && c.computeLuminance() < 0.08) {
+    return Color.lerp(c, const Color(0xFFFFFFFF), 0.6)!;
+  }
+  return c;
+}
+
+/// iOS'taki kırmızı bildirim rozeti.
+class _UpdateBadge extends StatelessWidget {
+  final int count;
+  const _UpdateBadge({required this.count});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 22,
+      height: 22,
+      alignment: Alignment.center,
+      decoration: const BoxDecoration(
+        color: AppUpdateColors.badge,
+        shape: BoxShape.circle,
+      ),
+      child: Text(
+        '$count',
+        style: const TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+          color: Color(0xFFFFFFFF),
+        ),
       ),
     );
   }

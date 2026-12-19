@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'core/theme/ios_theme.dart';
+import 'services/profile_store.dart';
 import 'views/news/news_view.dart';
 import 'views/standings/standings_view.dart';
 import 'views/profile/profile_view.dart';
@@ -11,6 +12,8 @@ import 'views/ai/race_analysis_page.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await dotenv.load(fileName: ".env");
+  // Kayıtlı tema seçimi ilk karede hazır olsun (açılışta açık→koyu geçiş yanıp sönmesin).
+  await ProfileStore.instance.load();
   runApp(const EurekaApp());
 }
 
@@ -19,11 +22,15 @@ class EurekaApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const CupertinoApp(
-      title: 'Eureka',
-      theme: AppIosTheme.theme,
-      home: MainTabScaffold(),
-      debugShowCheckedModeBanner: false,
+    // Ayarlar'dan görünüm değişince tüm uygulama anında yeniden boyanır.
+    return ListenableBuilder(
+      listenable: ProfileStore.instance,
+      builder: (context, _) => CupertinoApp(
+        title: 'Eureka',
+        theme: AppIosTheme.themeFor(ProfileStore.instance.themeMode),
+        home: const MainTabScaffold(),
+        debugShowCheckedModeBanner: false,
+      ),
     );
   }
 }
