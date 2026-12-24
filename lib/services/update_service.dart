@@ -95,7 +95,8 @@ class UpdateService {
     ).timeout(const Duration(seconds: 15));
 
     if (res.statusCode == 404) {
-      throw const UpdateException('Henüz yayınlanmış bir sürüm bulunamadı.');
+      throw const UpdateException('Henüz yayınlanmış bir sürüm bulunamadı.',
+          noRelease: true);
     }
     if (res.statusCode == 403) {
       throw const UpdateException('GitHub istek sınırına ulaşıldı. Biraz sonra tekrar deneyin.');
@@ -168,7 +169,8 @@ class UpdateService {
 
 class UpdateException implements Exception {
   final String message;
-  const UpdateException(this.message);
+  final bool noRelease;
+  const UpdateException(this.message, {this.noRelease = false});
   @override
   String toString() => message;
 }

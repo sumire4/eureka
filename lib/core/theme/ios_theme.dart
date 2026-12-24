@@ -9,16 +9,22 @@ class AppIosTheme {
   /// modda otomatik doğru rengi alır. Sabit siyah kullanmıyoruz.
   static const CupertinoTextThemeData _textTheme = CupertinoTextThemeData(
     navTitleTextStyle: TextStyle(
+      inherit: false,
+      fontFamily: 'CupertinoSystemText',
       fontSize: 17,
       fontWeight: FontWeight.w600,
       letterSpacing: -0.4,
       color: CupertinoColors.label,
+      decoration: TextDecoration.none,
     ),
     navLargeTitleTextStyle: TextStyle(
+      inherit: false,
+      fontFamily: 'CupertinoSystemDisplay',
       fontSize: 34,
       fontWeight: FontWeight.bold,
       letterSpacing: -0.8,
       color: CupertinoColors.label,
+      decoration: TextDecoration.none,
     ),
   );
 

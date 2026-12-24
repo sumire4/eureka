@@ -5,6 +5,7 @@ import '../../services/profile_store.dart';
 import '../../services/update_service.dart';
 import '../../widgets/ios27_switch.dart';
 import '../../widgets/liquid_glass_list.dart';
+import 'updater_view.dart';
 
 class SettingsView extends StatefulWidget {
   const SettingsView({super.key});
@@ -68,6 +69,15 @@ class _SettingsViewState extends State<SettingsView> {
                 header: 'Uygulama',
                 children: [
                   IosGlassTile(
+                    icon: CupertinoIcons.arrow_down_circle_fill,
+                    iconColor: CupertinoColors.systemGrey,
+                    title: 'Yazılım Güncelleme',
+                    trailing: const CupertinoListTileChevron(),
+                    onTap: () => Navigator.of(context).push(
+                      CupertinoPageRoute(builder: (_) => const UpdaterView()),
+                    ),
+                  ),
+                  IosGlassTile(
                     icon: CupertinoIcons.arrow_2_circlepath,
                     iconColor: CupertinoColors.systemBlue,
                     title: 'Güncellemeleri Otomatik Denetle',
@@ -113,7 +123,7 @@ class _SettingsViewState extends State<SettingsView> {
               ),
             ),
 
-            // Hakkında (güncelleme artık profil ekranında)
+            // Hakkında bilgisi
             SliverToBoxAdapter(
               child: IosGlassSection(
                 header: 'Hakkında',
@@ -260,7 +270,7 @@ class _ThemePreview extends StatelessWidget {
   const _ThemePreview({required this.mode});
 
   static const double _w = 84;
-  static const double _h = 116;
+  static const double _h = 118;
 
   @override
   Widget build(BuildContext context) {
