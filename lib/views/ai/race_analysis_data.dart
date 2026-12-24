@@ -400,7 +400,13 @@ class OpenF1 {
 
     final data = await _queue<List<Json>>(() async {
       for (var attempt = 0; attempt < 3; attempt++) {
-        final res = await http.get(uri).timeout(const Duration(seconds: 20));
+        final http.Response res;
+        try {
+          res = await http.get(uri).timeout(const Duration(seconds: 40));
+        } on TimeoutException {
+          if (attempt == 2) rethrow;
+          continue;
+        }
         if (res.statusCode == 200) {
           final decoded = json.decode(utf8.decode(res.bodyBytes));
           if (decoded is List) {
@@ -469,7 +475,7 @@ Yalnızca şu anahtarlara sahip geçerli bir JSON döndür:
             'temperature': 0.4,
             'maxOutputTokens': 1000,
             'responseMimeType': 'application/json',
-            'thinkingConfig': {'thinkingBudget': 0},
+            'thinkingConfig': {'thinkingLevel': 'minimal'},
           },
         }),
       )
