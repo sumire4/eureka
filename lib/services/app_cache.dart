@@ -1,0 +1,43 @@
+import 'dart:io';
+
+import 'package:flutter/painting.dart';
+import 'package:flutter_cache_manager/flutter_cache_manager.dart';
+import 'package:path_provider/path_provider.dart';
+
+import 'season_stats.dart';
+
+/// Geçici dosyalar: görseller ve indirilmiş güncelleme paketleri.
+/// Profil, ayarlar ve kaydedilen haberler burada tutulmaz.
+abstract final class AppCache {
+  static Future<int> size() async {
+    var total = 0;
+    try {
+      final dir = await getTemporaryDirectory();
+      await for (final f in dir.list(recursive: true, followLinks: false)) {
+        if (f is File) total += await f.length();
+      }
+    } catch (_) {}
+    return total;
+  }
+
+  static Future<void> clear() async {
+    PaintingBinding.instance.imageCache
+      ..clear()
+      ..clearLiveImages();
+    SeasonStats.instance.clearCache();
+    try {
+      await DefaultCacheManager().emptyCache();
+      final dir = await getTemporaryDirectory();
+      await for (final f in dir.list()) {
+        // Görsel klasörü yöneticinin; onu yukarıda boşalttık.
+        if (f is File && f.path.endsWith('.apk')) await f.delete();
+      }
+    } catch (_) {}
+  }
+
+  /// 1536000 → "1,5 MB"
+  static String label(int bytes) {
+    if (bytes < 1024 * 100) return '0 MB';
+    return '${(bytes / (1024 * 1024)).toStringAsFixed(1).replaceAll('.', ',')} MB';
+  }
+}
