@@ -1,15 +1,25 @@
-import 'dart:ui';
 import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
+
+import '../../services/profile_store.dart';
+import '../../core/haptics.dart';
+import '../../core/theme/accent.dart';
+import '../../core/theme/app_surface.dart';
 import '../../models/news_model.dart';
+import '../../services/ai_settings.dart';
 import '../../services/dashboard_service.dart';
 import '../../services/gemini_service.dart';
 import '../../services/rss_service.dart';
-import 'news_detail_view.dart';
+import '../../services/saved_news_store.dart';
+import '../../widgets/app_image.dart';
+import '../../widgets/f1_logo.dart';
+import '../profile/profile_view.dart' show ProfileButton;
 import 'custom_feed_view.dart';
+import 'news_detail_view.dart';
 import 'race_detail_view.dart';
+
+const _purple = Color(0xFF8E2DE2);
 
 class NewsView extends StatefulWidget {
   const NewsView({super.key});
@@ -19,68 +29,84 @@ class NewsView extends StatefulWidget {
 }
 
 class _NewsViewState extends State<NewsView> {
-  final RssService _rssService = RssService();
-  final GeminiService _geminiService = GeminiService();
-  late Future<List<NewsItem>> _newsFuture;
+  /// Büyük kartla gösterilen haber sayısı; kalanlar kompakt listede.
+  static const _topCount = 20;
 
-  // Hava durumu ve yarış verisi
+  final _rss = RssService();
+  final _saved = SavedNewsStore.instance;
+
+  List<NewsItem> _items = [];
+  bool _loading = true;
+  bool _failed = false;
+
   WeatherData? _weather;
   NextRaceInfo? _nextRace;
-
-  final Set<String> _bookmarkedLinks = {};
+  bool _raceLoaded = false;
 
   @override
   void initState() {
     super.initState();
-    _refreshNews();
+    _loadNews();
     _loadWeather();
     _loadNextRace();
   }
 
-  void _loadNextRace() async {
+  /// Önce diskteki son haberler, ardından güncelleri. Yenilerken mevcut
+  /// liste ekranda kalır.
+  Future<void> _loadNews() async {
+    if (_items.isEmpty) {
+      final cached = await _rss.cachedNews();
+      if (mounted && cached.isNotEmpty) {
+        setState(() {
+          _items = cached;
+          _loading = false;
+        });
+      }
+    }
+    try {
+      final fresh = await _rss.fetchNews();
+      if (!mounted) return;
+      setState(() {
+        _items = fresh;
+        _failed = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _failed = true);
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _loadNextRace() async {
     final race = await DashboardService.fetchNextRace();
     if (mounted) {
-      setState(() => _nextRace = race);
+      setState(() {
+        _nextRace = race ?? _nextRace;
+        _raceLoaded = true;
+      });
     }
   }
 
-  void _loadWeather() async {
+  Future<void> _loadWeather() async {
     final w = await DashboardService.fetchCurrentWeather();
-    if (mounted) {
-      setState(() => _weather = w);
-    }
+    if (mounted && w != null) setState(() => _weather = w);
   }
 
-  void _refreshNews() {
-    setState(() {
-      _newsFuture = _rssService.fetchNews();
-    });
-  }
-
-  void _openNewsDetail(List<NewsItem> allItems, int clickedIndex) {
+  void _openNewsDetail(List<NewsItem> all, int index) {
     Navigator.of(context).push(
       CupertinoPageRoute(
-        builder: (context) => NewsDetailView(
-          allNews: allItems,
-          initialIndex: clickedIndex,
-        ),
+        builder: (_) => NewsDetailView(allNews: all, initialIndex: index),
       ),
     );
   }
 
-  void _toggleBookmark(String link) {
-    HapticFeedback.lightImpact();
-    setState(() {
-      if (_bookmarkedLinks.contains(link)) {
-        _bookmarkedLinks.remove(link);
-      } else {
-        _bookmarkedLinks.add(link);
-      }
-    });
+  void _toggleBookmark(NewsItem item) {
+    Haptics.lightImpact();
+    _saved.toggle(item);
   }
 
-  void _shareNews(NewsItem item) {
-    HapticFeedback.selectionClick();
+  void _share(NewsItem item) {
+    Haptics.selectionClick();
     SharePlus.instance.share(
       ShareParams(
         text: '${item.title}\n\nDetaylar: ${item.link}',
@@ -89,377 +115,205 @@ class _NewsViewState extends State<NewsView> {
     );
   }
 
-  // Canlı Gemini AI Özet Modalı
-  void _showAiSummaryModal(NewsItem item) {
-    HapticFeedback.heavyImpact();
-    final summaryFuture = _geminiService.summarizeNews(
-      title: item.title,
-      description: item.description,
-    );
-
-    showCupertinoModalPopup(
+  void _showAiSummary(NewsItem item) {
+    Haptics.mediumImpact();
+    showCupertinoModalPopup<void>(
       context: context,
-      builder: (context) => Center(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24.0),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(24),
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 25, sigmaY: 25),
-              child: Container(
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(24),
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      CupertinoColors.white.withValues(alpha: 0.35),
-                      CupertinoColors.white.withValues(alpha: 0.15),
-                    ],
-                  ),
-                  border: Border.all(
-                    color: CupertinoColors.white.withValues(alpha: 0.45),
-                    width: 1.0,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: CupertinoColors.black.withValues(alpha: 0.15),
-                      blurRadius: 25,
-                      offset: const Offset(0, 10),
-                    ),
-                  ],
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
+      builder: (ctx) => _AiSummarySheet(
+        item: item,
+        onOpen: () {
+          Navigator.of(ctx).pop();
+          _openNewsDetail([item], 0);
+        },
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final secondary = CupertinoColors.secondaryLabel.resolveFrom(context);
+    return CupertinoPageScaffold(
+      child: ListenableBuilder(
+        // Gemini açılıp kapanınca ve yer imi değişince satırlar tazelenir.
+        listenable: Listenable.merge(
+            [_saved, AiSettings.instance, ProfileStore.instance]),
+        builder: (context, _) => CustomScrollView(
+          physics: const BouncingScrollPhysics(
+              parent: AlwaysScrollableScrollPhysics()),
+          slivers: [
+            CupertinoSliverNavigationBar(
+              // Büyük başlıkta düğme var; geçişte başlık uçurulmaz.
+              transitionBetweenRoutes: false,
+              alwaysShowMiddle: false,
+              middle: const Text('Haberler'),
+              largeTitle: Padding(
+                padding: const EdgeInsets.only(right: 16),
+                child: Row(
                   children: [
-                    // Başlık & İkon
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(6),
-                          decoration: BoxDecoration(
-                            gradient: const LinearGradient(
-                              colors: [Color(0xFF8E2DE2), Color(0xFF4A00E0)],
-                            ),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: const Icon(
-                            CupertinoIcons.sparkles,
-                            color: CupertinoColors.white,
-                            size: 16,
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        const Text(
-                          'Haber Özeti',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                            letterSpacing: -0.3,
-                          ),
-                        ),
-                        const Spacer(),
-                        CupertinoButton(
-                          padding: EdgeInsets.zero,
-                          onPressed: () => Navigator.of(context).pop(),
-                          minimumSize: const Size(24, 24),
-                          child: const Icon(
-                            CupertinoIcons.clear_circled_solid,
-                            color: CupertinoColors.systemGrey,
-                            size: 22,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-
-                    // Haber Başlığı
-                    Text(
-                      item.title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: CupertinoColors.secondaryLabel,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-
-                    // Canlı Gemini Özeti Alanı
-                    FutureBuilder<AiSummaryResult>(
-                      future: summaryFuture,
-                      builder: (context, snapshot) {
-                        if (snapshot.connectionState == ConnectionState.waiting) {
-                          return Container(
-                            height: 110,
-                            width: double.infinity,
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(
-                              color: CupertinoColors.white.withValues(alpha: 0.2),
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: const [
-                                CupertinoActivityIndicator(radius: 11),
-                                SizedBox(height: 8),
-                                Text(
-                                  'Gemini haberi analiz ediyor...',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: CupertinoColors.secondaryLabel,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          );
-                        }
-
-                        final summary = snapshot.data ?? AiSummaryResult.fallback(item.description);
-
-                        return Container(
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: CupertinoColors.white.withValues(alpha: 0.25),
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              _buildSummaryBullet('Öne Çıkan:', summary.highlight),
-                              const SizedBox(height: 8),
-                              _buildSummaryBullet('Puan/Yarış Etkisi:', summary.impact),
-                              const SizedBox(height: 8),
-                              _buildSummaryBullet('Son Durum:', summary.status),
-                            ],
-                          ),
-                        );
-                      },
-                    ),
-                    const SizedBox(height: 16),
-
-                    // Detaya Git Butonu
-                    SizedBox(
-                      width: double.infinity,
-                      child: CupertinoButton.filled(
-                        borderRadius: BorderRadius.circular(14),
-                        padding: const EdgeInsets.symmetric(vertical: 10),
-                        onPressed: () {
-                          Navigator.of(context).pop();
-                          _openNewsDetail([item], 0);
-                        },
-                        child: const Text(
-                          'Haberi Aç',
-                          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-                        ),
-                      ),
-                    ),
+                    const Expanded(child: Text('Haberler')),
+                    const ProfileButton(),
                   ],
                 ),
               ),
+              border: null,
             ),
+            CupertinoSliverRefreshControl(
+              onRefresh: () =>
+                  Future.wait([_loadNews(), _loadWeather(), _loadNextRace()]),
+            ),
+            SliverToBoxAdapter(child: _buildHeader(context)),
+            if (_items.isNotEmpty)
+              ..._buildNews(context)
+            else
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: _loading
+                        ? const CupertinoActivityIndicator(radius: 14)
+                        : Text(
+                            _failed
+                                ? 'Haberler yüklenemedi.\nİnternet bağlantınızı kontrol edip aşağı çekerek yenileyin.'
+                                : 'Güncel haber bulunamadı.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: secondary, height: 1.4),
+                          ),
+                  ),
+                ),
+              ),
+            // Alt barın kartları örtmemesi için boşluk
+            const SliverToBoxAdapter(child: SizedBox(height: 110)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------------- üst kartlar
+
+  Widget _headerCard({required VoidCallback? onTap, required List<Widget> children}) {
+    return Expanded(
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap == null
+            ? null
+            : () {
+                Haptics.lightImpact();
+                onTap();
+              },
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: cardDecoration(context),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: children,
           ),
         ),
       ),
     );
   }
 
-  Widget _buildHeaderWidgets(BuildContext context) {
-    final greeting = DashboardService.getGreeting();
+  Widget _buildHeader(BuildContext context) {
+    final secondary = CupertinoColors.secondaryLabel.resolveFrom(context);
+    final race = _nextRace;
+    final weather = _weather;
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 18),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
       child: IntrinsicHeight(
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // 1. SOL BÖLÜM: Liquid Glass Hava Durumu & Günaydın
-            Expanded(
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(22),
-                child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () {
-                      HapticFeedback.lightImpact();
-                      Navigator.of(context).push(
-                        CupertinoPageRoute(
-                          builder: (context) => CustomFeedView(initialWeather: _weather),
-                        ),
-                      );
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(22),
-                        gradient: LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: [
-                            CupertinoColors.white.withValues(alpha: 0.22),
-                            CupertinoColors.white.withValues(alpha: 0.08),
-                          ],
-                        ),
-                        border: Border.all(
-                          color: CupertinoColors.white.withValues(alpha: 0.35),
-                          width: 1.0,
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: CupertinoColors.black.withValues(alpha: 0.04),
-                            blurRadius: 18,
-                            offset: const Offset(0, 6),
-                          ),
-                        ],
-                      ),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            greeting,
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              fontSize: 22,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: -0.6,
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              const Icon(
-                                CupertinoIcons.location_solid,
-                                size: 15,
-                                color: CupertinoColors.secondaryLabel,
-                              ),
-                              const SizedBox(width: 4),
-                              Flexible(
-                                child: Text(
-                                  _weather?.cityName ?? 'Konum...',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontSize: 13.5,
-                                    fontWeight: FontWeight.w600,
-                                    color: CupertinoColors.secondaryLabel,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Icon(
-                                _weather?.icon ?? CupertinoIcons.sun_max_fill,
-                                size: 20,
-                                color: const Color(0xFFFF9500),
-                              ),
-                              const SizedBox(width: 4),
-                              Text(
-                                _weather != null ? '${_weather!.temperature.round()}°C' : '--°C',
-                                style: const TextStyle(
-                                  fontSize: 16.5,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: -0.4,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
+            // Hava durumu ve selamlama
+            _headerCard(
+              onTap: () => Navigator.of(context).push(
+                CupertinoPageRoute(
+                  builder: (_) => CustomFeedView(initialWeather: _weather),
+                ),
+              ),
+              children: [
+                FittedBox(
+                  child: Text(
+                    DashboardService.getGreeting(),
+                    style: const TextStyle(
+                      fontSize: 21,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.6,
                     ),
                   ),
                 ),
-              ),
+                const SizedBox(height: 10),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(CupertinoIcons.location_solid,
+                        size: 14, color: secondary),
+                    const SizedBox(width: 4),
+                    Flexible(
+                      child: Text(
+                        weather?.cityName ?? 'Yerel akış',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w600,
+                          color: secondary,
+                        ),
+                      ),
+                    ),
+                    if (weather != null) ...[
+                      const SizedBox(width: 8),
+                      Icon(weather.icon,
+                          size: 19, color: const Color(0xFFFF9500)),
+                      const SizedBox(width: 4),
+                      Text(
+                        weather.label(ProfileStore.instance.fahrenheit),
+                        style: const TextStyle(
+                            fontSize: 16, fontWeight: FontWeight.w700),
+                      ),
+                    ],
+                  ],
+                ),
+              ],
             ),
-
             const SizedBox(width: 12),
 
-            // 2. SAĞ BÖLÜM: Liquid Glass F1 Sayacı
-            Expanded(
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(22),
-                child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () {
-                      HapticFeedback.lightImpact();
-                      final targetRace = _nextRace ?? NextRaceInfo.fallback();
-                      Navigator.of(context).push(
+            // Sıradaki yarış
+            _headerCard(
+              onTap: race == null
+                  ? null
+                  : () => Navigator.of(context).push(
                         CupertinoPageRoute(
-                          builder: (context) => RaceDetailView(race: targetRace),
+                          builder: (_) => RaceDetailView(race: race),
                         ),
-                      );
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(22),
-                        gradient: LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: [
-                            CupertinoColors.white.withValues(alpha: 0.22),
-                            CupertinoColors.white.withValues(alpha: 0.08),
-                          ],
-                        ),
-                        border: Border.all(
-                          color: CupertinoColors.white.withValues(alpha: 0.35),
-                          width: 1.0,
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: CupertinoColors.black.withValues(alpha: 0.04),
-                            blurRadius: 18,
-                            offset: const Offset(0, 6),
-                          ),
-                        ],
                       ),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        children: [
-                          Image.network(
-                            'https://upload.wikimedia.org/wikipedia/commons/thumb/3/33/F1.svg/500px-F1.svg.png',
-                            height: 16,
-                            fit: BoxFit.contain,
-                            errorBuilder: (_, _, _) => const Icon(
-                              CupertinoIcons.flag_fill,
-                              size: 16,
-                              color: Color(0xFFE10600),
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                          Text(
-                            _nextRace?.countdownText ?? '1 gün 7 sa',
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: -0.5,
-                            ),
-                          ),
-                          const SizedBox(height: 3),
-                          Text(
-                            _nextRace?.circuitName ?? 'Pist Belirleniyor...',
-                            textAlign: TextAlign.center,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: CupertinoColors.secondaryLabel,
-                            ),
-                          ),
-                        ],
-                      ),
+              children: [
+                const F1Logo(width: 46),
+                const SizedBox(height: 9),
+                FittedBox(
+                  child: Text(
+                    race?.countdownText ?? (_raceLoaded ? 'Takvim yok' : '…'),
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.5,
                     ),
                   ),
                 ),
-              ),
+                const SizedBox(height: 3),
+                Text(
+                  race?.circuitName ?? 'Sıradaki yarış',
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: secondary,
+                  ),
+                ),
+              ],
             ),
           ],
         ),
@@ -467,416 +321,346 @@ class _NewsViewState extends State<NewsView> {
     );
   }
 
-  Widget _buildSummaryBullet(String title, String desc) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text('• ', style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF8E2DE2))),
-        Expanded(
-          child: RichText(
-            text: TextSpan(
+  // ---------------------------------------------------------------- haberler
+
+  List<Widget> _buildNews(BuildContext context) {
+    final top = _items.length > _topCount ? _topCount : _items.length;
+    final rest = _items.length - top;
+    final isDark = CupertinoTheme.brightnessOf(context) == Brightness.dark;
+
+    return [
+      SliverList.builder(
+        itemCount: top,
+        itemBuilder: (context, i) => _buildCard(context, _items[i], i),
+      ),
+      if (rest > 0) ...[
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(30, 20, 16, 8),
+            child: Text(
+              'Diğer Gelişmeler',
               style: TextStyle(
-                fontSize: 12.5,
-                color: CupertinoColors.label.resolveFrom(context),
-                height: 1.3,
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: CupertinoColors.secondaryLabel.resolveFrom(context),
               ),
-              children: [
-                TextSpan(
-                  text: '$title ',
-                  style: const TextStyle(fontWeight: FontWeight.w700),
-                ),
-                TextSpan(text: desc),
-              ],
+            ),
+          ),
+        ),
+        SliverPadding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          sliver: DecoratedSliver(
+            decoration: BoxDecoration(
+              color: isDark ? const Color(0xFF1C1C1E) : const Color(0xFFFFFFFF),
+              borderRadius: BorderRadius.circular(22),
+            ),
+            sliver: SliverList.separated(
+              itemCount: rest,
+              separatorBuilder: (context, _) => Container(
+                height: 0.5,
+                margin: const EdgeInsets.only(left: 74),
+                color: CupertinoColors.separator.resolveFrom(context),
+              ),
+              itemBuilder: (context, i) =>
+                  _buildRow(context, _items[top + i], top + i),
             ),
           ),
         ),
       ],
-    );
+    ];
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return CupertinoPageScaffold(
-      child: FutureBuilder<List<NewsItem>>(
-        future: _newsFuture,
-        builder: (context, snapshot) {
-          return CustomScrollView(
-            physics: const BouncingScrollPhysics(),
-            slivers: [
-              const CupertinoSliverNavigationBar(
-                largeTitle: Text('Haberler'),
-              ),
-              CupertinoSliverRefreshControl(
-                onRefresh: () async {
-                  _refreshNews();
-                  _loadWeather();
-                  _loadNextRace();
-                },
-              ),
+  Widget _iconButton(IconData icon, Color color, VoidCallback onTap) =>
+      CupertinoButton(
+        padding: const EdgeInsets.all(6),
+        minimumSize: const Size(34, 34),
+        onPressed: onTap,
+        child: Icon(icon, size: 20, color: color),
+      );
 
-              // Üst Liquid Glass Widget Konteynerleri
-              SliverToBoxAdapter(
-                child: _buildHeaderWidgets(context),
-              ),
+  /// Gemini (açıksa), paylaş ve kaydet düğmeleri.
+  List<Widget> _actions(BuildContext context, NewsItem item) {
+    final secondary = CupertinoColors.secondaryLabel.resolveFrom(context);
+    final saved = _saved.contains(item.link);
+    return [
+      if (AiSettings.instance.active)
+        _iconButton(CupertinoIcons.sparkles, _purple, () => _showAiSummary(item)),
+      _iconButton(CupertinoIcons.share, secondary, () => _share(item)),
+      _iconButton(
+        saved ? CupertinoIcons.bookmark_fill : CupertinoIcons.bookmark,
+        saved
+            ? accentOf(context)
+            : secondary,
+        () => _toggleBookmark(item),
+      ),
+    ];
+  }
 
-              // Liste Durumları
-              if (snapshot.connectionState == ConnectionState.waiting)
-                const SliverFillRemaining(
-                  child: Center(child: CupertinoActivityIndicator(radius: 14)),
-                )
-              else if (snapshot.hasError)
-                const SliverFillRemaining(
-                  child: Center(
-                    child: Padding(
-                      padding: EdgeInsets.all(24.0),
-                      child: Text(
-                        'Haberler yüklenemedi.\nLütfen internet bağlantınızı kontrol edin.',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(color: CupertinoColors.destructiveRed),
+  Widget _buildCard(BuildContext context, NewsItem item, int index) {
+    final secondary = CupertinoColors.secondaryLabel.resolveFrom(context);
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => _openNewsDetail(_items, index),
+      child: Container(
+        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        padding: const EdgeInsets.all(14),
+        decoration: cardDecoration(context),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(14),
+              child: item.imageUrl == null
+                  ? _placeholder(context)
+                  : AppImage(
+                      item.imageUrl!,
+                      height: 190,
+                      width: double.infinity,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => _placeholder(context),
+                    ),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                if (index == 0)
+                  Container(
+                    margin: const EdgeInsets.only(right: 8),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: accentOf(context).withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      'Öne Çıkan',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: accentOf(context),
                       ),
                     ),
                   ),
-                )
-              else if (!snapshot.hasData || snapshot.data!.isEmpty)
-                  const SliverFillRemaining(
-                    child: Center(child: Text('Güncel haber bulunamadı.')),
-                  )
-                else
-                  ..._buildNewsList(snapshot.data!),
-
-              // Bottom pill bar'ın altında kartların gizlenmemesi için alt boşluk
-              const SliverToBoxAdapter(
-                child: SizedBox(height: 90),
-              ),
-            ],
-          );
-        },
-      ),
-    );
-  }
-
-  List<Widget> _buildNewsList(List<NewsItem> items) {
-    final topCount = items.length > 20 ? 20 : items.length;
-    final topCards = items.sublist(0, topCount);
-    final remainingItems = items.sublist(topCount);
-
-    final List<Widget> slivers = [];
-
-    // 1. Liquid Glass Manşet Kartları
-    slivers.add(
-      SliverList(
-        delegate: SliverChildBuilderDelegate(
-              (context, index) {
-            final item = topCards[index];
-            final isSaved = _bookmarkedLinks.contains(item.link);
-
-            return Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(24),
-                child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () => _openNewsDetail(items, index),
-                    child: Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(24),
-                        gradient: LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: [
-                            CupertinoColors.white.withValues(alpha: 0.24),
-                            CupertinoColors.white.withValues(alpha: 0.08),
-                          ],
-                        ),
-                        border: Border.all(
-                          color: CupertinoColors.white.withValues(alpha: 0.35),
-                          width: 1.0,
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: CupertinoColors.black.withValues(alpha: 0.04),
-                            blurRadius: 18,
-                            offset: const Offset(0, 6),
-                          ),
-                        ],
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          if (item.imageUrl != null)
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(16),
-                              child: Image.network(
-                                item.imageUrl!,
-                                height: 190,
-                                width: double.infinity,
-                                fit: BoxFit.cover,
-                                errorBuilder: (_, _, _) => _fallbackImage(),
-                              ),
-                            )
-                          else
-                            _fallbackImage(),
-                          const SizedBox(height: 12),
-                          Row(
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFE10600).withValues(alpha: 0.12),
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: Text(
-                                  index == 0 ? 'ÖNE ÇIKAN' : 'HABER #${index + 1}',
-                                  style: const TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w700,
-                                    letterSpacing: 0.5,
-                                    color: Color(0xFFE10600),
-                                  ),
-                                ),
-                              ),
-                              const Spacer(),
-                              GestureDetector(
-                                onTap: () => _showAiSummaryModal(item),
-                                child: Container(
-                                  padding: const EdgeInsets.all(6),
-                                  margin: const EdgeInsets.only(right: 2),
-                                  child: const Icon(
-                                    CupertinoIcons.sparkles,
-                                    size: 20,
-                                    color: Color(0xFF8E2DE2),
-                                  ),
-                                ),
-                              ),
-                              CupertinoButton(
-                                padding: const EdgeInsets.all(6),
-                                onPressed: () => _shareNews(item),
-                                minimumSize: const Size(32, 32),
-                                child: const Icon(
-                                  CupertinoIcons.share,
-                                  size: 20,
-                                  color: CupertinoColors.secondaryLabel,
-                                ),
-                              ),
-                              CupertinoButton(
-                                padding: const EdgeInsets.all(6),
-                                onPressed: () => _toggleBookmark(item.link),
-                                minimumSize: const Size(32, 32),
-                                child: Icon(
-                                  isSaved ? CupertinoIcons.bookmark_fill : CupertinoIcons.bookmark,
-                                  size: 20,
-                                  color: isSaved ? const Color(0xFFE10600) : CupertinoColors.secondaryLabel,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            item.title,
-                            style: const TextStyle(
-                              fontSize: 17,
-                              fontWeight: FontWeight.bold,
-                              letterSpacing: -0.4,
-                            ),
-                          ),
-                          if (item.description.isNotEmpty) ...[
-                            const SizedBox(height: 6),
-                            Text(
-                              item.description,
-                              maxLines: 3,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 13,
-                                color: CupertinoColors.secondaryLabel,
-                                height: 1.3,
-                              ),
-                            ),
-                          ],
-                          const SizedBox(height: 10),
-                          Text(
-                            item.pubDate,
-                            style: const TextStyle(
-                              fontSize: 11,
-                              color: CupertinoColors.tertiaryLabel,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
+                Expanded(
+                  child: Text(
+                    item.pubDate,
+                    style: TextStyle(fontSize: 12, color: secondary),
                   ),
                 ),
+                ..._actions(context, item),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(
+              item.title,
+              style: const TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+                letterSpacing: -0.4,
               ),
-            );
-          },
-          childCount: topCards.length,
+            ),
+            if (item.description.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Text(
+                item.description,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 13.5, color: secondary, height: 1.35),
+              ),
+            ],
+          ],
         ),
       ),
     );
+  }
 
-    // 2. Liquid Glass Kalan Liste (Diğer Gelişmeler)
-    if (remainingItems.isNotEmpty) {
-      slivers.add(
-        SliverToBoxAdapter(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 20, 16, 10),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(24),
-              child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-                child: Container(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(24),
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [
-                        CupertinoColors.white.withValues(alpha: 0.22),
-                        CupertinoColors.white.withValues(alpha: 0.08),
-                      ],
+  Widget _buildRow(BuildContext context, NewsItem item, int index) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => _openNewsDetail(_items, index),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
+        child: Row(
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: item.imageUrl == null
+                  ? _placeholder(context, size: 48)
+                  : AppImage(
+                      item.imageUrl!,
+                      width: 48,
+                      height: 48,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => _placeholder(context, size: 48),
                     ),
-                    border: Border.all(
-                      color: CupertinoColors.white.withValues(alpha: 0.35),
-                      width: 1.0,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    item.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        fontSize: 15, fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    item.pubDate,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: CupertinoColors.secondaryLabel.resolveFrom(context),
                     ),
                   ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Padding(
-                        padding: EdgeInsets.fromLTRB(16, 14, 16, 8),
-                        child: Text(
-                          'DİĞER GELİŞMELER',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 0.5,
-                            color: CupertinoColors.secondaryLabel,
-                          ),
-                        ),
-                      ),
-                      ...remainingItems.asMap().entries.map((entry) {
-                        final idx = entry.key;
-                        final news = entry.value;
-                        final isSaved = _bookmarkedLinks.contains(news.link);
-                        final itemIndex = topCount + idx;
+                ],
+              ),
+            ),
+            ..._actions(context, item),
+          ],
+        ),
+      ),
+    );
+  }
 
-                        return Column(
-                          children: [
-                            if (idx > 0)
-                              Divider(
-                                height: 1,
-                                thickness: 0.6,
-                                indent: 64,
-                                endIndent: 16,
-                                color: CupertinoColors.separator.resolveFrom(context).withValues(alpha: 0.4),
-                              ),
-                            CupertinoListTile(
-                              backgroundColor: CupertinoColors.transparent,
-                              title: Text(
-                                news.title,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-                              ),
-                              subtitle: Text(
-                                news.pubDate,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              leading: news.imageUrl != null
-                                  ? ClipRRect(
-                                borderRadius: BorderRadius.circular(8),
-                                child: Image.network(
-                                  news.imageUrl!,
-                                  width: 44,
-                                  height: 44,
-                                  fit: BoxFit.cover,
-                                  errorBuilder: (_, _, _) => _defaultIcon(),
-                                ),
-                              )
-                                  : _defaultIcon(),
-                              trailing: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  GestureDetector(
-                                    onTap: () => _showAiSummaryModal(news),
-                                    child: const Padding(
-                                      padding: EdgeInsets.symmetric(horizontal: 4.0),
-                                      child: Icon(
-                                        CupertinoIcons.sparkles,
-                                        size: 18,
-                                        color: Color(0xFF8E2DE2),
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 4),
-                                  CupertinoButton(
-                                    padding: EdgeInsets.zero,
-                                    onPressed: () => _shareNews(news),
-                                    minimumSize: const Size(30, 30),
-                                    child: const Icon(
-                                      CupertinoIcons.share,
-                                      size: 18,
-                                      color: CupertinoColors.secondaryLabel,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 6),
-                                  CupertinoButton(
-                                    padding: EdgeInsets.zero,
-                                    onPressed: () => _toggleBookmark(news.link),
-                                    minimumSize: const Size(30, 30),
-                                    child: Icon(
-                                      isSaved ? CupertinoIcons.bookmark_fill : CupertinoIcons.bookmark,
-                                      size: 18,
-                                      color: isSaved ? const Color(0xFFE10600) : CupertinoColors.secondaryLabel,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              onTap: () => _openNewsDetail(items, itemIndex),
-                            ),
-                          ],
-                        );
-                      }),
-                    ],
+  Widget _placeholder(BuildContext context, {double? size}) => Container(
+        width: size ?? double.infinity,
+        height: size ?? 190,
+        color: CupertinoColors.tertiarySystemFill.resolveFrom(context),
+        child: Icon(
+          CupertinoIcons.photo,
+          size: size == null ? 44 : 20,
+          color: CupertinoColors.systemGrey.resolveFrom(context),
+        ),
+      );
+}
+
+/// Gemini haber özeti. Yalnızca Gemini açıkken gösterilir.
+class _AiSummarySheet extends StatefulWidget {
+  final NewsItem item;
+  final VoidCallback onOpen;
+  const _AiSummarySheet({required this.item, required this.onOpen});
+
+  @override
+  State<_AiSummarySheet> createState() => _AiSummarySheetState();
+}
+
+class _AiSummarySheetState extends State<_AiSummarySheet> {
+  late final Future<AiSummaryResult?> _summary = GeminiService.summarizeNews(
+    title: widget.item.title,
+    description: widget.item.description,
+  );
+
+  Widget _bullet(BuildContext context, String title, String text) => Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Text.rich(
+          TextSpan(
+            children: [
+              TextSpan(
+                  text: '$title  ',
+                  style: const TextStyle(fontWeight: FontWeight.w700)),
+              TextSpan(text: text),
+            ],
+          ),
+          style: TextStyle(
+            fontSize: 14,
+            height: 1.35,
+            color: CupertinoColors.label.resolveFrom(context),
+          ),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final secondary = CupertinoColors.secondaryLabel.resolveFrom(context);
+    return Center(
+      child: Container(
+        margin: const EdgeInsets.symmetric(horizontal: 24),
+        padding: const EdgeInsets.all(20),
+        decoration: cardDecoration(context, radius: 26),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(CupertinoIcons.sparkles, color: _purple, size: 20),
+                const SizedBox(width: 8),
+                const Expanded(
+                  child: Text(
+                    'Haber Özeti',
+                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+                  ),
+                ),
+                CupertinoButton(
+                  padding: EdgeInsets.zero,
+                  minimumSize: const Size(32, 32),
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: Icon(CupertinoIcons.clear_circled_solid,
+                      color: secondary, size: 24),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              widget.item.title,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 13, color: secondary),
+            ),
+            const SizedBox(height: 14),
+            FutureBuilder<AiSummaryResult?>(
+              future: _summary,
+              builder: (context, snap) {
+                if (snap.connectionState != ConnectionState.done) {
+                  return const SizedBox(
+                    height: 110,
+                    child: Center(child: CupertinoActivityIndicator()),
+                  );
+                }
+                final s = snap.data;
+                if (s == null) {
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Text(
+                      'Özet alınamadı. İnternet bağlantınızı ve Ayarlar\'daki Gemini anahtarınızı kontrol edin.',
+                      style:
+                          TextStyle(fontSize: 14, height: 1.35, color: secondary),
+                    ),
+                  );
+                }
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _bullet(context, 'Öne çıkan', s.highlight),
+                    _bullet(context, 'Etkisi', s.impact),
+                    _bullet(context, 'Son durum', s.status),
+                  ],
+                );
+              },
+            ),
+            const SizedBox(height: 8),
+            SizedBox(
+              width: double.infinity,
+              child: CupertinoButton(
+                color: accentOf(context),
+                borderRadius: BorderRadius.circular(14),
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                onPressed: widget.onOpen,
+                child: const Text(
+                  'Haberi Aç',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: CupertinoColors.white,
                   ),
                 ),
               ),
             ),
-          ),
+          ],
         ),
-      );
-    }
-
-    return slivers;
-  }
-
-  Widget _fallbackImage() {
-    return Container(
-      height: 190,
-      width: double.infinity,
-      decoration: BoxDecoration(
-        color: CupertinoColors.white.withValues(alpha: 0.15),
-        borderRadius: BorderRadius.circular(16),
       ),
-      child: const Center(
-        child: Icon(CupertinoIcons.photo, size: 48, color: CupertinoColors.systemGrey),
-      ),
-    );
-  }
-
-  Widget _defaultIcon() {
-    return Container(
-      width: 44,
-      height: 44,
-      decoration: BoxDecoration(
-        color: CupertinoColors.white.withValues(alpha: 0.2),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: const Icon(CupertinoIcons.news, size: 22, color: CupertinoColors.systemGrey),
     );
   }
 }

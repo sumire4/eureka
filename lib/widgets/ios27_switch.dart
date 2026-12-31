@@ -1,5 +1,7 @@
 import 'package:flutter/cupertino.dart';
-import 'package:flutter/services.dart';
+
+import '../core/haptics.dart';
+import '../core/theme/accent.dart';
 
 class Ios27Switch extends StatelessWidget {
   final bool value;
@@ -24,8 +26,8 @@ class Ios27Switch extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = CupertinoTheme.brightnessOf(context) == Brightness.dark;
 
-    // Figma #34C759 veya Tema Rengi (Varsayılan Yeşil, F1 Kırmızı desteğiyle)
-    final onColor = activeColor ?? const Color(0xFF34C759);
+    // Renk verilmezse uygulamanın vurgu rengi.
+    final onColor = activeColor ?? accentOf(context);
     final offColor = isDark
         ? const Color(0xFF39393D)
         : const Color(0xFFE9E9EB);
@@ -35,7 +37,7 @@ class Ios27Switch extends StatelessWidget {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: () {
-          HapticFeedback.lightImpact();
+          Haptics.lightImpact();
           onChanged(!value);
         },
         child: AnimatedContainer(
@@ -85,4 +87,5 @@ class Ios27Switch extends StatelessWidget {
       ),
     );
   }
+
 }

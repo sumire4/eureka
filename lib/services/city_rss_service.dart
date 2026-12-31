@@ -40,6 +40,7 @@ class CityRssService {
 
     // Şapkalı harfler ve Türkçe karakter normalizasyonu
     final normalized = rawCity
+        .replaceAll('İ', 'i')
         .toLowerCase()
         .trim()
         .replaceAll('â', 'a')

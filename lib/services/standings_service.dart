@@ -11,6 +11,10 @@ class DriverStanding {
   final String constructorName;
   final String points;
   final String wins;
+
+  /// Ergast uyruğu: "Dutch", "Monegasque"
+  final String nationality;
+  final DateTime? birthDate;
   String? headshotUrl;
 
   DriverStanding({
@@ -22,6 +26,8 @@ class DriverStanding {
     required this.constructorName,
     required this.points,
     required this.wins,
+    this.nationality = '',
+    this.birthDate,
     this.headshotUrl,
   });
 
@@ -39,6 +45,8 @@ class DriverStanding {
       constructorName: constructorName,
       points: json['points']?.toString() ?? '0',
       wins: json['wins']?.toString() ?? '0',
+      nationality: driver['nationality'] ?? '',
+      birthDate: DateTime.tryParse(driver['dateOfBirth'] ?? ''),
     );
   }
 }
@@ -73,7 +81,7 @@ class ConstructorStanding {
 class StandingsService {
   static const String _driverUrl = 'https://api.jolpi.ca/ergast/f1/current/driverStandings.json';
   static const String _constructorUrl = 'https://api.jolpi.ca/ergast/f1/current/constructorStandings.json';
-  static const String _openF1DriversUrl = 'https://api.openf1.org/v1/drivers';
+  static const String _openF1DriversUrl = 'https://api.openf1.org/v1/drivers?session_key=latest';
 
   // OpenF1'den fotoğrafları çeken yardımcı fonksiyon
   Future<Map<String, String>> fetchOpenF1Headshots() async {
@@ -165,7 +173,7 @@ class StandingsService {
 
   Future<List<DriverStanding>> _fetchFallbackDrivers() async {
     try {
-      final res = await http.get(Uri.parse('https://api.jolpi.ca/ergast/f1/2024/driverStandings.json'));
+      final res = await http.get(Uri.parse('https://api.jolpi.ca/ergast/f1/${DateTime.now().year - 1}/driverStandings.json'));
       if (res.statusCode == 200) {
         final data = json.decode(res.body);
         final lists = data['MRData']?['StandingsTable']?['StandingsLists'] as List?;
@@ -182,7 +190,7 @@ class StandingsService {
 
   Future<List<ConstructorStanding>> _fetchFallbackConstructors() async {
     try {
-      final res = await http.get(Uri.parse('https://api.jolpi.ca/ergast/f1/2024/constructorStandings.json'));
+      final res = await http.get(Uri.parse('https://api.jolpi.ca/ergast/f1/${DateTime.now().year - 1}/constructorStandings.json'));
       if (res.statusCode == 200) {
         final data = json.decode(res.body);
         final lists = data['MRData']?['StandingsTable']?['StandingsLists'] as List?;

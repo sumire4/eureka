@@ -3,6 +3,9 @@ import 'package:geolocator/geolocator.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:eureka/views/news/circuit_coordinates.dart';
 
+import '../../core/theme/accent.dart';
+import '../../core/theme/app_surface.dart';
+
 class CircuitNavigationCard extends StatefulWidget {
   final String circuitName;
   final String countryName;
@@ -24,7 +27,6 @@ class CircuitNavigationCard extends StatefulWidget {
 }
 
 class _CircuitNavigationCardState extends State<CircuitNavigationCard> {
-  static const _f1Red = Color(0xFFE10600);
 
   bool _loading = false;
   double? _distanceMeters;
@@ -154,27 +156,20 @@ class _CircuitNavigationCardState extends State<CircuitNavigationCard> {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: CupertinoColors.secondarySystemGroupedBackground.resolveFrom(context),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: CupertinoColors.systemGrey5.resolveFrom(context),
-          width: 0.8,
-        ),
-      ),
+      decoration: cardDecoration(context, radius: 20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
+          Row(
             children: [
-              Icon(CupertinoIcons.location_solid, size: 16, color: _f1Red),
+              Icon(CupertinoIcons.location_solid, size: 16, color: accentOf(context)),
               SizedBox(width: 6),
               Text(
                 'PİSTE ULAŞIM',
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
-                  color: CupertinoColors.secondaryLabel,
+                  color: CupertinoColors.secondaryLabel.resolveFrom(context),
                   letterSpacing: 0.4,
                 ),
               ),
@@ -204,7 +199,7 @@ class _CircuitNavigationCardState extends State<CircuitNavigationCard> {
                   if (_loading)
                     const CupertinoActivityIndicator()
                   else
-                    const Icon(CupertinoIcons.scope, size: 18, color: _f1Red),
+                    Icon(CupertinoIcons.scope, size: 18, color: accentOf(context)),
                   const SizedBox(width: 8),
                   Text(
                     _distanceMeters == null ? 'Uzaklığımı Ölç' : 'Yeniden Ölç',
@@ -225,7 +220,7 @@ class _CircuitNavigationCardState extends State<CircuitNavigationCard> {
             width: double.infinity,
             child: CupertinoButton(
               padding: const EdgeInsets.symmetric(vertical: 13),
-              color: _f1Red,
+              color: accentOf(context),
               borderRadius: BorderRadius.circular(12),
               onPressed: _openMaps,
               child: const Row(
@@ -256,14 +251,14 @@ class _CircuitNavigationCardState extends State<CircuitNavigationCard> {
       return Row(
         key: const ValueKey('error'),
         children: [
-          const Icon(CupertinoIcons.exclamationmark_circle_fill,
-              size: 18, color: CupertinoColors.systemOrange),
+          Icon(CupertinoIcons.exclamationmark_circle_fill,
+              size: 18, color: CupertinoColors.systemOrange.resolveFrom(context)),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
               _error!,
-              style: const TextStyle(
-                  fontSize: 13, color: CupertinoColors.secondaryLabel),
+              style: TextStyle(
+                  fontSize: 13, color: CupertinoColors.secondaryLabel.resolveFrom(context)),
             ),
           ),
           if (_needsSettings)
@@ -290,13 +285,13 @@ class _CircuitNavigationCardState extends State<CircuitNavigationCard> {
             ),
           ),
           const SizedBox(width: 8),
-          const Padding(
+          Padding(
             padding: EdgeInsets.only(bottom: 5),
             child: Text(
               'kuş uçuşu',
               style: TextStyle(
                 fontSize: 13,
-                color: CupertinoColors.secondaryLabel,
+                color: CupertinoColors.secondaryLabel.resolveFrom(context),
               ),
             ),
           ),
@@ -304,10 +299,10 @@ class _CircuitNavigationCardState extends State<CircuitNavigationCard> {
       );
     }
 
-    return const Text(
+    return Text(
       'Bulunduğun konumdan piste olan mesafeyi görmek için ölç butonuna dokun.',
       key: ValueKey('idle'),
-      style: TextStyle(fontSize: 13, color: CupertinoColors.secondaryLabel),
+      style: TextStyle(fontSize: 13, color: CupertinoColors.secondaryLabel.resolveFrom(context)),
     );
   }
 }

@@ -15,14 +15,6 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Create .env
-        env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-        run: |
-          if [ ! -f .env ]; then
-            echo "GEMINI_API_KEY=$GEMINI_API_KEY" > .env
-          fi
-
       - run: flutter pub get
 
       - run: flutter build ios --release --no-codesign

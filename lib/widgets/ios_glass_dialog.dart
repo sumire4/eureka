@@ -1,6 +1,8 @@
-import 'dart:ui';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+
+import '../core/theme/accent.dart';
+import 'glass_blur.dart';
 
 Future<T?> showIosGlassDialog<T>({
   required BuildContext context,
@@ -17,8 +19,8 @@ Future<T?> showIosGlassDialog<T>({
     builder: (ctx) {
       final isDark = CupertinoTheme.brightnessOf(ctx) == Brightness.dark;
       final dialogBg = isDark
-          ? const Color(0xFF1E1E22).withValues(alpha: 0.75)
-          : const Color(0xFFF2F2F7).withValues(alpha: 0.85);
+          ? const Color(0xFF1E1E22).withValues(alpha: 0.62)
+          : const Color(0xFFF9F9FB).withValues(alpha: 0.68);
 
       return Center(
         child: Container(
@@ -36,8 +38,8 @@ Future<T?> showIosGlassDialog<T>({
           ),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(24.0),
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 30, sigmaY: 30),
+            child: GlassBlur(
+              radius: 24,
               child: Container(
                 color: dialogBg,
                 child: Column(
@@ -106,9 +108,11 @@ Future<T?> showIosGlassDialog<T>({
                               style: TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w600,
-                                color: isDestructive
-                                    ? CupertinoColors.destructiveRed
-                                    : const Color(0xFFE10600), // F1 Kırmızı
+                                color: CupertinoDynamicColor.resolve(
+                                    isDestructive
+                                        ? CupertinoColors.destructiveRed
+                                        : accentOf(ctx),
+                                    ctx),
                               ),
                             ),
                           ),

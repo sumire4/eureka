@@ -1,8 +1,32 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../core/theme/accent.dart';
+
 /// Uygulama görünümü: cihaz ayarını izle, hep açık ya da hep koyu.
 enum AppThemeMode { system, light, dark }
+
+/// Sistem yazı boyutunun üzerine uygulanan çarpan.
+enum AppTextSize {
+  small('Küçük', 0.92),
+  normal('Normal', 1),
+  large('Büyük', 1.1),
+  xlarge('En Büyük', 1.2);
+
+  final String label;
+  final double factor;
+  const AppTextSize(this.label, this.factor);
+}
+
+/// Uygulamanın açıldığı sekme; sıra alt barla aynıdır.
+enum AppStartTab {
+  news('Haberler'),
+  standings('Sıralama'),
+  ai('Eureka YZ');
+
+  final String label;
+  const AppStartTab(this.label);
+}
 
 /// Profil ve ayar verilerini tutan, diske kaydeden basit store.
 /// Ekranlar ListenableBuilder ile dinler; değişiklikler anında yansır.
@@ -13,47 +37,108 @@ class ProfileStore extends ChangeNotifier {
   static const _kName = 'profile.name';
   static const _kTeam = 'profile.team';
   static const _kDriver = 'profile.driver';
+  static const _kCircuit = 'profile.circuit';
   static const _kRaceNotif = 'settings.raceNotifications';
   static const _kLiveEvents = 'settings.liveTrackEvents';
   static const _kThemeMode = 'settings.themeMode';
   static const _kAutoUpdate = 'settings.autoUpdateCheck';
+  static const _kAccent = 'settings.accent';
+  static const _kTextSize = 'settings.textSize';
+  static const _kStartTab = 'settings.startTab';
+  static const _kHaptics = 'settings.haptics';
+  static const _kReduceTransparency = 'settings.reduceTransparency';
+  static const _kFahrenheit = 'settings.fahrenheit';
 
   String name = 'Mete';
-  String email = 'mete@example.com';
   String favoriteTeam = 'Ferrari';
   String favoriteDriver = 'Charles Leclerc';
+  String favoriteCircuit = 'İstanbul Park';
   bool raceNotifications = true;
   bool liveTrackEvents = true;
   AppThemeMode themeMode = AppThemeMode.system;
+  AppAccent accent = AppAccent.red;
+  AppTextSize textSize = AppTextSize.normal;
+  AppStartTab startTab = AppStartTab.news;
+  bool haptics = true;
+  bool reduceTransparency = false;
+  bool fahrenheit = false;
 
   /// Profil açıldığında güncellemeleri arka planda denetle.
   bool autoUpdateCheck = true;
 
-  SharedPreferences? _prefs;
   bool _loaded = false;
 
   /// Birden fazla çağrılması sorun değil, yalnızca ilk seferde yükler.
   Future<void> load() async {
     if (_loaded) return;
     _loaded = true;
-    final p = _prefs = await SharedPreferences.getInstance();
-    name = p.getString(_kName) ?? name;
-    favoriteTeam = p.getString(_kTeam) ?? favoriteTeam;
-    favoriteDriver = p.getString(_kDriver) ?? favoriteDriver;
-    raceNotifications = p.getBool(_kRaceNotif) ?? raceNotifications;
-    liveTrackEvents = p.getBool(_kLiveEvents) ?? liveTrackEvents;
-    autoUpdateCheck = p.getBool(_kAutoUpdate) ?? autoUpdateCheck;
-
-    final savedTheme = p.getString(_kThemeMode);
-    themeMode = AppThemeMode.values.firstWhere(
-          (m) => m.name == savedTheme,
-      orElse: () => AppThemeMode.system,
-    );
+    final p = await SharedPreferences.getInstance();
+    _apply({for (final k in p.getKeys()) k: p.get(k)});
     notifyListeners();
   }
 
+  /// Tipi uymayan veya eksik değerlerde mevcut değer korunur.
+  void _apply(Map<String, dynamic> m) {
+    T read<T>(String key, T current) => m[key] is T ? m[key] as T : current;
+
+    name = read(_kName, name);
+    favoriteTeam = read(_kTeam, favoriteTeam);
+    favoriteDriver = read(_kDriver, favoriteDriver);
+    favoriteCircuit = read(_kCircuit, favoriteCircuit);
+    raceNotifications = read(_kRaceNotif, raceNotifications);
+    liveTrackEvents = read(_kLiveEvents, liveTrackEvents);
+    autoUpdateCheck = read(_kAutoUpdate, autoUpdateCheck);
+    haptics = read(_kHaptics, haptics);
+    reduceTransparency = read(_kReduceTransparency, reduceTransparency);
+    fahrenheit = read(_kFahrenheit, fahrenheit);
+    themeMode = AppThemeMode.values.asNameMap()[m[_kThemeMode]] ?? themeMode;
+    accent = AppAccent.values.asNameMap()[m[_kAccent]] ?? accent;
+    textSize = AppTextSize.values.asNameMap()[m[_kTextSize]] ?? textSize;
+    startTab = AppStartTab.values.asNameMap()[m[_kStartTab]] ?? startTab;
+  }
+
+  Map<String, dynamic> toBackup() => {
+        _kName: name,
+        _kTeam: favoriteTeam,
+        _kDriver: favoriteDriver,
+        _kCircuit: favoriteCircuit,
+        _kRaceNotif: raceNotifications,
+        _kLiveEvents: liveTrackEvents,
+        _kThemeMode: themeMode.name,
+        _kAutoUpdate: autoUpdateCheck,
+        _kAccent: accent.name,
+        _kTextSize: textSize.name,
+        _kStartTab: startTab.name,
+        _kHaptics: haptics,
+        _kReduceTransparency: reduceTransparency,
+        _kFahrenheit: fahrenheit,
+      };
+
+  /// Yalnızca ayarlar varsayılana döner; ad ve favoriler korunur.
+  Future<void> resetSettings() => restoreBackup({
+        _kRaceNotif: true,
+        _kLiveEvents: true,
+        _kThemeMode: AppThemeMode.system.name,
+        _kAutoUpdate: true,
+        _kAccent: AppAccent.red.name,
+        _kTextSize: AppTextSize.normal.name,
+        _kStartTab: AppStartTab.news.name,
+        _kHaptics: true,
+        _kReduceTransparency: false,
+        _kFahrenheit: false,
+      });
+
+  Future<void> restoreBackup(Map<String, dynamic> data) async {
+    _apply(data);
+    notifyListeners();
+    final p = await SharedPreferences.getInstance();
+    for (final MapEntry(:key, :value) in toBackup().entries) {
+      value is bool ? await p.setBool(key, value) : await p.setString(key, value);
+    }
+  }
+
   /// Avatar için baş harf (Türkçe "i" → "İ" düzeltmesiyle).
-  String get initial {
+  static String initialOf(String name) {
     final t = name.trim();
     if (t.isEmpty) return '?';
     final first = t.substring(0, 1);
@@ -62,46 +147,43 @@ class ProfileStore extends ChangeNotifier {
     return first.toUpperCase();
   }
 
-  Future<SharedPreferences> get _p async =>
-      _prefs ??= await SharedPreferences.getInstance();
+  String get initial => initialOf(name);
 
-  Future<void> updateProfile({
-    required String name,
-    required String team,
-    required String driver,
-  }) async {
-    this.name = name.trim();
-    favoriteTeam = team;
-    favoriteDriver = driver;
+  Future<void> _setString(String key, String v) async {
     notifyListeners();
-    final p = await _p;
-    await p.setString(_kName, this.name);
-    await p.setString(_kTeam, team);
-    await p.setString(_kDriver, driver);
+    await (await SharedPreferences.getInstance()).setString(key, v);
   }
 
-  Future<void> setRaceNotifications(bool v) async {
-    raceNotifications = v;
+  Future<void> _setBool(String key, bool v) async {
     notifyListeners();
-    await (await _p).setBool(_kRaceNotif, v);
+    await (await SharedPreferences.getInstance()).setBool(key, v);
   }
 
-  Future<void> setLiveTrackEvents(bool v) async {
-    liveTrackEvents = v;
-    notifyListeners();
-    await (await _p).setBool(_kLiveEvents, v);
-  }
+  Future<void> setName(String v) => _setString(_kName, name = v.trim());
+  Future<void> setTeam(String v) => _setString(_kTeam, favoriteTeam = v);
+  Future<void> setDriver(String v) => _setString(_kDriver, favoriteDriver = v);
+  Future<void> setCircuit(String v) => _setString(_kCircuit, favoriteCircuit = v);
+
+  Future<void> setRaceNotifications(bool v) =>
+      _setBool(_kRaceNotif, raceNotifications = v);
+  Future<void> setLiveTrackEvents(bool v) =>
+      _setBool(_kLiveEvents, liveTrackEvents = v);
+  Future<void> setAutoUpdateCheck(bool v) =>
+      _setBool(_kAutoUpdate, autoUpdateCheck = v);
+
+  Future<void> setAccent(AppAccent v) => _setString(_kAccent, (accent = v).name);
+  Future<void> setTextSize(AppTextSize v) =>
+      _setString(_kTextSize, (textSize = v).name);
+  Future<void> setStartTab(AppStartTab v) =>
+      _setString(_kStartTab, (startTab = v).name);
+  Future<void> setHaptics(bool v) => _setBool(_kHaptics, haptics = v);
+  Future<void> setReduceTransparency(bool v) =>
+      _setBool(_kReduceTransparency, reduceTransparency = v);
+  Future<void> setFahrenheit(bool v) => _setBool(_kFahrenheit, fahrenheit = v);
 
   Future<void> setThemeMode(AppThemeMode mode) async {
     if (themeMode == mode) return;
     themeMode = mode;
-    notifyListeners();
-    await (await _p).setString(_kThemeMode, mode.name);
-  }
-
-  Future<void> setAutoUpdateCheck(bool v) async {
-    autoUpdateCheck = v;
-    notifyListeners();
-    await (await _p).setBool(_kAutoUpdate, v);
+    await _setString(_kThemeMode, mode.name);
   }
 }

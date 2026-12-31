@@ -1,7 +1,9 @@
 import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:http/http.dart' as http;
+
+import 'ai_settings.dart';
 
 class AiSummaryResult {
   final String highlight;
@@ -13,89 +15,100 @@ class AiSummaryResult {
     required this.impact,
     required this.status,
   });
-
-  factory AiSummaryResult.fallback(String fallbackText) {
-    return AiSummaryResult(
-      highlight: fallbackText.isNotEmpty ? fallbackText : 'Detaylar haber içeriğinde yer alıyor.',
-      impact: 'Hafta sonu stratejilerini ve araç ayarlarını doğrudan etkileyebilir.',
-      status: 'Teknik heyet ve pilotlar arasındaki değerlendirmeler devam ediyor.',
-    );
-  }
 }
 
+enum KeyCheck { valid, invalid, unreachable }
+
+/// Tüm Gemini istekleri buradan, kullanıcının kendi anahtarıyla geçer.
 class GeminiService {
-  // .env dosyasından güvenli okuma
-  static String get _apiKey =>  dotenv.env['GEMINI_API_KEY'] ?? '';
+  // Model adı zamanla değişebilir; gerekirse yalnızca burayı güncelle.
+  static const _model = 'gemini-3.5-flash-lite';
+  static const _base =
+      'https://generativelanguage.googleapis.com/v1beta/models/$_model';
 
-  static String get _endpoint =>
-      'https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=$_apiKey';
+  /// Anahtarı kaydetmeden önce kota harcamayan bir istekle dener.
+  static Future<KeyCheck> verifyKey(String key) async {
+    try {
+      final res = await http.get(
+        Uri.parse(_base),
+        headers: {'x-goog-api-key': key},
+      ).timeout(const Duration(seconds: 15));
+      if (res.statusCode == 200) return KeyCheck.valid;
+      return const [400, 401, 403].contains(res.statusCode)
+          ? KeyCheck.invalid
+          : KeyCheck.unreachable;
+    } catch (_) {
+      return KeyCheck.unreachable;
+    }
+  }
 
-  Future<AiSummaryResult> summarizeNews({
+  /// JSON yanıtı döner; Gemini kapalıysa veya istek başarısızsa null.
+  static Future<Map<String, dynamic>?> generateJson(
+    String prompt, {
+    double temperature = 0.4,
+  }) async {
+    final ai = AiSettings.instance;
+    if (!ai.active) return null;
+
+    try {
+      final res = await http
+          .post(
+            Uri.parse('$_base:generateContent'),
+            headers: {
+              'Content-Type': 'application/json',
+              'x-goog-api-key': ai.apiKey,
+            },
+            body: json.encode({
+              'contents': [
+                {
+                  'parts': [
+                    {'text': prompt}
+                  ]
+                }
+              ],
+              'generationConfig': {
+                'temperature': temperature,
+                'maxOutputTokens': 1000,
+                'responseMimeType': 'application/json',
+                'thinkingConfig': {'thinkingLevel': 'minimal'},
+              },
+            }),
+          )
+          .timeout(const Duration(seconds: 30));
+
+      if (res.statusCode != 200) {
+        debugPrint('Gemini hata: ${res.statusCode}');
+        return null;
+      }
+      final data = json.decode(utf8.decode(res.bodyBytes));
+      final text = (data['candidates'][0]['content']['parts'][0]['text'] as String)
+          .replaceAll('```json', '')
+          .replaceAll('```', '')
+          .trim();
+      return json.decode(text) as Map<String, dynamic>;
+    } catch (e) {
+      debugPrint('Gemini hatası: $e');
+      return null;
+    }
+  }
+
+  static Future<AiSummaryResult?> summarizeNews({
     required String title,
     required String description,
   }) async {
-    if (_apiKey.isEmpty) {
-      debugPrint('UYARI: GEMINI_API_KEY tanımlanmamış!');
-      return AiSummaryResult.fallback(description);
-    }
+    final m = await generateJson('''
+Sen uzman bir Formula 1 editörüsün. Aşağıdaki haberi oku ve yalnızca haberde yazanlara dayanarak
+her biri tek cümlelik, kısa ve net Türkçe bilgiler üret. Haberde olmayan bilgi UYDURMA.
 
-    final prompt = '''
-Sen uzman bir Formula 1 editörüsün. Aşağıdaki haber başlığı ve içeriğini oku.
-Bize tam olarak şu 3 başlıkta çok kısa, net (her biri tek cümle) Türkçe hap bilgi üret:
-1. OneCikan: En önemli gelişme
-2. Etki: Yarışa, takıma veya şampiyonaya etkisi
-3. SonDurum: Şu anki durum veya bir sonraki aşama
-
-Cevabını SADECE geçerli bir JSON objesi olarak ver. Markdown kod bloğu (```json) kullanma. Format:
-{
-  "oneCikan": "...",
-  "etki": "...",
-  "sonDurum": "..."
-}
+Yalnızca şu anahtarlara sahip geçerli bir JSON döndür:
+{"oneCikan": "en önemli gelişme", "etki": "yarışa, takıma veya şampiyonaya etkisi", "sonDurum": "şu anki durum veya sonraki aşama"}
 
 Haber Başlığı: $title
 Haber İçeriği: $description
-''';
-
-    try {
-      final response = await http.post(
-        Uri.parse(_endpoint),
-        headers: {'Content-Type': 'application/json'},
-        body: json.encode({
-          'contents': [
-            {
-              'parts': [
-                {'text': prompt}
-              ]
-            }
-          ],
-          'generationConfig': {
-            'temperature': 0.2,
-            'maxOutputTokens': 250,
-          }
-        }),
-      );
-
-      if (response.statusCode == 200) {
-        final data = json.decode(response.body);
-        String rawText = data['candidates']?[0]?['content']?['parts']?[0]?['text'] ?? '';
-
-        // Olası markdown işaretlerini temizle
-        rawText = rawText.replaceAll('```json', '').replaceAll('```', '').trim();
-
-        final parsed = json.decode(rawText);
-        return AiSummaryResult(
-          highlight: parsed['oneCikan'] ?? 'Haber teknik ekibi tarafından doğrulandı.',
-          impact: parsed['etki'] ?? 'Şampiyona mücadelesinde dengeleri değiştirebilir.',
-          status: parsed['sonDurum'] ?? 'Gelişmeler takip ediliyor.',
-        );
-      } else {
-        debugPrint('Gemini API Hatası: ${response.statusCode} - ${response.body}');
-        return AiSummaryResult.fallback(description);
-      }
-    } catch (e) {
-      debugPrint('Gemini Exception: $e');
-      return AiSummaryResult.fallback(description);
-    }
+''', temperature: 0.2);
+    if (m == null) return null;
+    String s(String k) => m[k]?.toString() ?? '—';
+    return AiSummaryResult(
+        highlight: s('oneCikan'), impact: s('etki'), status: s('sonDurum'));
   }
 }

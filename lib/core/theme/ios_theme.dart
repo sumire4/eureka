@@ -1,10 +1,9 @@
 import 'package:flutter/cupertino.dart';
 
 import '../../services/profile_store.dart';
+import 'accent.dart';
 
 class AppIosTheme {
-  static const Color f1Red = Color(0xFFE10600);
-
   /// Metin renkleri dinamik (CupertinoColors.label) olduğu için açık ve koyu
   /// modda otomatik doğru rengi alır. Sabit siyah kullanmıyoruz.
   static const CupertinoTextThemeData _textTheme = CupertinoTextThemeData(
@@ -31,7 +30,8 @@ class AppIosTheme {
   /// Seçilen moda göre tema üretir.
   /// [AppThemeMode.system] için brightness null bırakılır; Cupertino cihazın
   /// açık/koyu ayarını kendisi izler.
-  static CupertinoThemeData themeFor(AppThemeMode mode) {
+  static CupertinoThemeData themeFor(AppThemeMode mode,
+      [AppAccent accent = AppAccent.red]) {
     final Brightness? brightness = switch (mode) {
       AppThemeMode.system => null,
       AppThemeMode.light => Brightness.light,
@@ -40,10 +40,10 @@ class AppIosTheme {
 
     return CupertinoThemeData(
       brightness: brightness,
-      primaryColor: f1Red,
-      barBackgroundColor: CupertinoColors.systemBackground,
+      primaryColor: accent.color,
+      barBackgroundColor: CupertinoColors.systemGroupedBackground,
       scaffoldBackgroundColor: CupertinoColors.systemGroupedBackground,
-      textTheme: _textTheme,
+      textTheme: _textTheme.copyWith(primaryColor: accent.color),
     );
   }
 }

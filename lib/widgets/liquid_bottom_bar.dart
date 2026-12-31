@@ -1,6 +1,9 @@
-import 'dart:ui';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
+
+import '../core/haptics.dart';
+import '../core/theme/accent.dart';
+import 'glass_blur.dart';
 
 class LiquidBottomBarItem {
   final IconData icon;
@@ -20,13 +23,9 @@ class LiquidPillBottomBar extends StatefulWidget {
   final List<LiquidBottomBarItem> items;
   final bool isCompact; // Aşağı kaydırınca küçülme bayrağı
 
-  static const Color accentRed = Color(0xFFE10600);
-
   // Standart ve Kompakt Ölçüler
   static const double _barHeightNormal = 62.0;
   static const double _barHeightCompact = 52.0;
-  static const double _pillHeightNormal = 54.0;
-  static const double _pillHeightCompact = 44.0;
   static const double _iconSize = 22.0;
   static const double _fontSize = 10.0;
 
@@ -56,7 +55,7 @@ class _LiquidPillBottomBarState extends State<LiquidPillBottomBar> {
 
       if (newIndex != _hoveredIndex) {
         setState(() => _hoveredIndex = newIndex);
-        HapticFeedback.selectionClick();
+        Haptics.selectionClick();
         widget.onTap(newIndex);
       }
     }
@@ -72,39 +71,36 @@ class _LiquidPillBottomBarState extends State<LiquidPillBottomBar> {
         ? LiquidPillBottomBar._barHeightCompact
         : LiquidPillBottomBar._barHeightNormal;
 
-    final currentPillHeight = widget.isCompact
-        ? LiquidPillBottomBar._pillHeightCompact
-        : LiquidPillBottomBar._pillHeightNormal;
-
-    final double barRadius = currentBarHeight / 2;
-    final double pillRadius = currentPillHeight / 2;
+    // Yükseklikten büyük yarıçap: animasyon boyunca tam hap biçimi.
+    const double barRadius = 40;
+    const double pillRadius = 40;
 
     // Figma iOS 27 Renk ve Gölgeleri
     final glassTopColor = isDark
-        ? const Color(0xFF282828).withValues(alpha: 0.70)
-        : const Color(0xFFE6E6E6).withValues(alpha: 0.88);
+        ? const Color(0xFF3A3A3E).withValues(alpha: 0.42)
+        : const Color(0xFFFFFFFF).withValues(alpha: 0.62);
 
     final glassBottomColor = isDark
-        ? const Color(0xFF141416).withValues(alpha: 0.85)
-        : const Color(0xFFFFFFFF).withValues(alpha: 0.75);
-
-    final borderRimColor = isDark
-        ? CupertinoColors.white.withValues(alpha: 0.18)
-        : CupertinoColors.white.withValues(alpha: 0.70);
+        ? const Color(0xFF1C1C1E).withValues(alpha: 0.60)
+        : const Color(0xFFFFFFFF).withValues(alpha: 0.46);
 
     final activePillColor = isDark
         ? CupertinoColors.white.withValues(alpha: 0.15)
         : CupertinoColors.black.withValues(alpha: 0.07);
 
     final inactiveLabelColor = isDark
-        ? const Color(0xFF8E8E93)
-        : const Color(0xFF3C3C43).withValues(alpha: 0.80);
+        ? const Color(0xFFEBEBF5).withValues(alpha: 0.72)
+        : const Color(0xFF3C3C43);
 
     final shadowColor = isDark
         ? CupertinoColors.black.withValues(alpha: 0.45)
         : CupertinoColors.black.withValues(alpha: 0.12);
 
-    return SafeArea(
+    // Büyük yazı boyutunda sabit yükseklikli bar taşmasın.
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.2,
+      child: RepaintBoundary(
+        child: SafeArea(
       top: false,
       child: Padding(
         padding: EdgeInsets.only(
@@ -139,8 +135,8 @@ class _LiquidPillBottomBarState extends State<LiquidPillBottomBar> {
                   ),
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(barRadius),
-                    child: BackdropFilter(
-                      filter: ImageFilter.blur(sigmaX: 30, sigmaY: 30),
+                    child: GlassBlur(
+                      radius: barRadius,
                       child: Container(
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(barRadius),
@@ -148,10 +144,6 @@ class _LiquidPillBottomBarState extends State<LiquidPillBottomBar> {
                             begin: Alignment.topCenter,
                             end: Alignment.bottomCenter,
                             colors: [glassTopColor, glassBottomColor],
-                          ),
-                          border: Border.all(
-                            color: borderRimColor,
-                            width: 0.8,
                           ),
                         ),
                         child: LayoutBuilder(
@@ -174,12 +166,11 @@ class _LiquidPillBottomBarState extends State<LiquidPillBottomBar> {
                                     duration: const Duration(milliseconds: 240),
                                     curve: Curves.easeOutCubic,
                                     left: horizontalMargin + (activeIndex * dynamicItemWidth),
-                                    top: (currentBarHeight - currentPillHeight) / 2,
+                                    // Barla birlikte küçülür, animasyonda kaymaz.
+                                    top: 4,
+                                    bottom: 4,
                                     width: dynamicItemWidth,
-                                    height: currentPillHeight,
-                                    child: AnimatedContainer(
-                                      duration: const Duration(milliseconds: 250),
-                                      curve: Curves.easeOutCubic,
+                                    child: Container(
                                       decoration: BoxDecoration(
                                         color: activePillColor,
                                         borderRadius: BorderRadius.circular(pillRadius),
@@ -196,18 +187,18 @@ class _LiquidPillBottomBarState extends State<LiquidPillBottomBar> {
                                         final isDragging = _hoveredIndex != null && isSelected;
                                         final item = widget.items[index];
                                         final color = isSelected
-                                            ? LiquidPillBottomBar.accentRed
+                                            ? accentOf(context)
                                             : inactiveLabelColor;
 
                                         return Expanded(
                                           child: GestureDetector(
                                             behavior: HitTestBehavior.opaque,
                                             onTap: () {
-                                              HapticFeedback.lightImpact();
+                                              Haptics.lightImpact();
                                               widget.onTap(index);
                                             },
                                             child: SizedBox(
-                                              height: currentBarHeight,
+                                              height: double.infinity,
                                               child: Column(
                                                 mainAxisAlignment: MainAxisAlignment.center,
                                                 children: [
@@ -268,6 +259,6 @@ class _LiquidPillBottomBarState extends State<LiquidPillBottomBar> {
           ),
         ),
       ),
-    );
+    )));
   }
 }

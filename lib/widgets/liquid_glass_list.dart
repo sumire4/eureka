@@ -1,79 +1,71 @@
-import 'dart:ui';
 import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
 
+import '../core/theme/accent.dart';
+import '../core/theme/app_surface.dart';
+
+/// iOS "inset grouped" bölümü: başlık, kart ve isteğe bağlı alt açıklama.
 class IosGlassSection extends StatelessWidget {
   final String? header;
+  final String? footer;
   final List<Widget> children;
 
   const IosGlassSection({
     super.key,
     this.header,
+    this.footer,
     required this.children,
   });
 
+  static const double _radius = 22;
+
   @override
   Widget build(BuildContext context) {
-    final isDark = CupertinoTheme.brightnessOf(context) == Brightness.dark;
-
-    final glassColor = isDark
-        ? const Color(0xFF1C1C1E).withValues(alpha: 0.65)
-        : CupertinoColors.white.withValues(alpha: 0.70);
-
-    final borderColor = isDark
-        ? CupertinoColors.white.withValues(alpha: 0.12)
-        : CupertinoColors.white.withValues(alpha: 0.60);
+    final secondary = CupertinoColors.secondaryLabel.resolveFrom(context);
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (header != null) ...[
+          if (header != null)
             Padding(
               padding: const EdgeInsets.only(left: 14.0, bottom: 6.0),
               child: Text(
-                header!.toUpperCase(),
+                header!,
                 style: TextStyle(
-                  fontSize: 12.0,
+                  fontSize: 13.0,
                   fontWeight: FontWeight.w600,
-                  letterSpacing: 0.4,
-                  color: CupertinoColors.secondaryLabel.resolveFrom(context),
+                  color: secondary,
                 ),
               ),
             ),
-          ],
-          ClipRRect(
-            borderRadius: BorderRadius.circular(26.0), // iOS Inset Grouped Radius
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 25, sigmaY: 25),
-              child: Container(
-                decoration: BoxDecoration(
-                  color: glassColor,
-                  borderRadius: BorderRadius.circular(20.0),
-                  border: Border.all(color: borderColor, width: 0.8),
-                ),
-                child: Column(
-                  children: List.generate(children.length, (index) {
-                    return Column(
-                      children: [
-                        children[index],
-                        if (index < children.length - 1)
-                          Divider(
-                            height: 0.8,
-                            indent: 54,
-                            endIndent: 0,
-                            color: CupertinoColors.separator
-                                .resolveFrom(context)
-                                .withValues(alpha: 0.35),
-                          ),
-                      ],
-                    );
-                  }),
-                ),
+          DecoratedBox(
+            decoration: cardDecoration(context, radius: _radius),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(_radius),
+              child: Column(
+                children: [
+                  for (var i = 0; i < children.length; i++) ...[
+                    if (i > 0)
+                      Container(
+                        height: 0.5,
+                        margin: const EdgeInsets.only(left: 54),
+                        color: CupertinoColors.separator.resolveFrom(context),
+                      ),
+                    children[i],
+                  ],
+                ],
               ),
             ),
           ),
+          if (footer != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
+              child: Text(
+                footer!,
+                style: TextStyle(fontSize: 12.5, height: 1.35, color: secondary),
+              ),
+            ),
         ],
       ),
     );
@@ -82,7 +74,9 @@ class IosGlassSection extends StatelessWidget {
 
 class IosGlassTile extends StatelessWidget {
   final IconData icon;
-  final Color iconColor;
+
+  /// Boşsa vurgu rengi.
+  final Color? iconColor;
   final String title;
   final String? subtitle;
   final Widget? trailing;
@@ -91,7 +85,7 @@ class IosGlassTile extends StatelessWidget {
   const IosGlassTile({
     super.key,
     required this.icon,
-    this.iconColor = const Color(0xFFE10600), // F1 Kırmızı
+    this.iconColor,
     required this.title,
     this.subtitle,
     this.trailing,
@@ -100,15 +94,16 @@ class IosGlassTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final color = CupertinoDynamicColor.resolve(iconColor ?? accentOf(context), context);
     return CupertinoListTile(
       padding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 11.0),
       leading: Container(
         padding: const EdgeInsets.all(6.0),
         decoration: BoxDecoration(
-          color: iconColor.withValues(alpha: 0.15),
+          color: color.withValues(alpha: 0.15),
           borderRadius: BorderRadius.circular(9.0),
         ),
-        child: Icon(icon, color: iconColor, size: 20),
+        child: Icon(icon, color: color, size: 20),
       ),
       title: Text(
         title,
@@ -120,21 +115,15 @@ class IosGlassTile extends StatelessWidget {
       ),
       subtitle: subtitle != null
           ? Text(
-        subtitle!,
-        style: TextStyle(
-          fontSize: 12.5,
-          color: CupertinoColors.secondaryLabel.resolveFrom(context),
-        ),
-      )
+              subtitle!,
+              style: TextStyle(
+                fontSize: 12.5,
+                color: CupertinoColors.secondaryLabel.resolveFrom(context),
+              ),
+            )
           : null,
       trailing: trailing ??
-          (onTap != null
-              ? const Icon(
-            CupertinoIcons.chevron_forward,
-            size: 16,
-            color: CupertinoColors.tertiaryLabel,
-          )
-              : null),
+          (onTap != null ? const CupertinoListTileChevron() : null),
       onTap: onTap,
     );
   }

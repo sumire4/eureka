@@ -1,10 +1,20 @@
 import 'package:flutter/cupertino.dart';
-import 'package:flutter/services.dart';
+import 'package:flutter/foundation.dart';
+import 'package:share_plus/share_plus.dart';
 
+import '../../core/haptics.dart';
+import '../../core/theme/accent.dart';
+import '../../services/ai_settings.dart';
+import '../../services/app_cache.dart';
 import '../../services/profile_store.dart';
 import '../../services/update_service.dart';
 import '../../widgets/ios27_switch.dart';
+import '../../widgets/ios_glass_dialog.dart';
 import '../../widgets/liquid_glass_list.dart';
+import 'about_views.dart';
+import 'ai_key_view.dart';
+import 'easter_egg_view.dart';
+import 'profile_view.dart' show ValueTrailing;
 import 'updater_view.dart';
 
 class SettingsView extends StatefulWidget {
@@ -15,18 +25,83 @@ class SettingsView extends StatefulWidget {
 }
 
 class _SettingsViewState extends State<SettingsView> {
-  static const _red = Color(0xFFE10600);
+  static const _github =
+      'https://github.com/${UpdateConfig.owner}/${UpdateConfig.repo}';
   final _store = ProfileStore.instance;
-  String _versionLabel = '…';
+  final _ai = AiSettings.instance;
+  InstalledVersion? _version;
+  int? _cacheSize;
 
   @override
   void initState() {
     super.initState();
     _store.load();
     UpdateService.installedVersion().then((v) {
-      if (mounted) setState(() => _versionLabel = v.label);
+      if (mounted) setState(() => _version = v);
     });
+    _measureCache();
   }
+
+  Future<void> _measureCache() async {
+    final size = await AppCache.size();
+    if (mounted) setState(() => _cacheSize = size);
+  }
+
+  void _clearCache() => showIosGlassDialog(
+        context: context,
+        title: 'Önbellek Temizlensin mi?',
+        message: 'İndirilen görseller silinir ve gerektiğinde yeniden yüklenir. '
+            'Profiliniz ve kaydettiğiniz haberler etkilenmez.',
+        confirmText: 'Temizle',
+        onConfirm: () async {
+          await AppCache.clear();
+          await _measureCache();
+        },
+      );
+
+  void _resetSettings() => showIosGlassDialog(
+        context: context,
+        title: 'Ayarlar Sıfırlansın mı?',
+        message: 'Görünüm ve uygulama ayarları varsayılana döner. Adınız, '
+            'favorileriniz ve Gemini anahtarınız korunur.',
+        confirmText: 'Sıfırla',
+        isDestructive: true,
+        onConfirm: _store.resetSettings,
+      );
+
+  /// Hata bildirimi, sürüm bilgisi hazır doldurulmuş olarak GitHub'da açılır.
+  void _reportIssue() {
+    final info =
+        'Eureka ${_version?.label ?? ''} · ${defaultTargetPlatform.name}';
+    openLink(
+        '$_github/issues/new?body=${Uri.encodeComponent('\n\n---\n$info')}');
+  }
+
+  void _share() => SharePlus.instance.share(ShareParams(
+      text: 'Eureka: Türkçe Formula 1 haberleri, puan durumu ve yarış '
+          'analizleri\n$_github'));
+
+  void _pickStartTab() => showCupertinoModalPopup<void>(
+        context: context,
+        builder: (sheet) => CupertinoActionSheet(
+          title: const Text('Uygulama hangi sekmeyle açılsın?'),
+          actions: [
+            for (final t in AppStartTab.values)
+              CupertinoActionSheetAction(
+                isDefaultAction: t == _store.startTab,
+                onPressed: () {
+                  _store.setStartTab(t);
+                  Navigator.of(sheet).pop();
+                },
+                child: Text(t.label),
+              ),
+          ],
+          cancelButton: CupertinoActionSheetAction(
+            onPressed: () => Navigator.of(sheet).pop(),
+            child: const Text('Vazgeç'),
+          ),
+        ),
+      );
 
   void _setAutoUpdate(bool v) {
     _store.setAutoUpdateCheck(v);
@@ -34,11 +109,24 @@ class _SettingsViewState extends State<SettingsView> {
     if (v) UpdateStatus.instance.refresh();
   }
 
+  void _openAiKey() => Navigator.of(context)
+      .push(CupertinoPageRoute(builder: (_) => const AiKeyView()));
+
+  /// Anahtar yoksa switch, anahtar ekranını açar; geçerli anahtar girilince
+  /// özellik kendiliğinden açılır.
+  void _setAi(bool v) {
+    if (v && !_ai.hasKey) {
+      _openAiKey();
+    } else {
+      _ai.setEnabled(v);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return CupertinoPageScaffold(
       child: ListenableBuilder(
-        listenable: _store,
+        listenable: Listenable.merge([_store, _ai]),
         builder: (context, _) => CustomScrollView(
           physics: const BouncingScrollPhysics(
             parent: AlwaysScrollableScrollPhysics(),
@@ -59,6 +147,53 @@ class _SettingsViewState extends State<SettingsView> {
                     selected: _store.themeMode,
                     onChanged: _store.setThemeMode,
                   ),
+                  _AccentPicker(
+                    selected: _store.accent,
+                    onChanged: _store.setAccent,
+                  ),
+                  _TextSizePicker(
+                    selected: _store.textSize,
+                    onChanged: _store.setTextSize,
+                  ),
+                  IosGlassTile(
+                    icon: CupertinoIcons.square_stack_fill,
+                    iconColor: CupertinoColors.systemIndigo,
+                    title: 'Saydamlığı Azalt',
+                    subtitle: 'Bulanık cam yerine düz zemin; pili de korur',
+                    trailing: Ios27Switch(
+                      value: _store.reduceTransparency,
+                      onChanged: _store.setReduceTransparency,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            // Yapay zekâ
+            SliverToBoxAdapter(
+              child: IosGlassSection(
+                header: 'Yapay Zekâ',
+                footer: 'Açıkken yarış yorumu ve haber özetleri kendi Gemini '
+                    'anahtarınızla üretilir. İstatistiksel yarış analizi bu '
+                    'ayardan bağımsız çalışır.',
+                children: [
+                  IosGlassTile(
+                    icon: CupertinoIcons.sparkles,
+                    iconColor: const Color(0xFF8E2DE2),
+                    title: 'Gemini Analizleri',
+                    trailing: Ios27Switch(
+                      value: _ai.active,
+                      onChanged: _setAi,
+                    ),
+                  ),
+                  if (_ai.hasKey)
+                    IosGlassTile(
+                      icon: CupertinoIcons.lock_fill,
+                      iconColor: CupertinoColors.systemGrey,
+                      title: 'API Anahtarı',
+                      trailing: ValueTrailing(_ai.maskedKey),
+                      onTap: _openAiKey,
+                    ),
                 ],
               ),
             ),
@@ -68,6 +203,32 @@ class _SettingsViewState extends State<SettingsView> {
               child: IosGlassSection(
                 header: 'Uygulama',
                 children: [
+                  IosGlassTile(
+                    icon: CupertinoIcons.square_grid_2x2_fill,
+                    iconColor: CupertinoColors.systemTeal,
+                    title: 'Açılış Sekmesi',
+                    trailing: ValueTrailing(_store.startTab.label),
+                    onTap: _pickStartTab,
+                  ),
+                  IosGlassTile(
+                    icon: CupertinoIcons.thermometer,
+                    iconColor: CupertinoColors.systemOrange,
+                    title: 'Sıcaklık Birimi',
+                    trailing: CupertinoSlidingSegmentedControl<bool>(
+                      groupValue: _store.fahrenheit,
+                      children: const {false: Text('°C'), true: Text('°F')},
+                      onValueChanged: (v) => _store.setFahrenheit(v ?? false),
+                    ),
+                  ),
+                  IosGlassTile(
+                    icon: CupertinoIcons.hand_point_right_fill,
+                    iconColor: CupertinoColors.systemPink,
+                    title: 'Dokunsal Geri Bildirim',
+                    trailing: Ios27Switch(
+                      value: _store.haptics,
+                      onChanged: _store.setHaptics,
+                    ),
+                  ),
                   IosGlassTile(
                     icon: CupertinoIcons.arrow_down_circle_fill,
                     iconColor: CupertinoColors.systemGrey,
@@ -84,7 +245,6 @@ class _SettingsViewState extends State<SettingsView> {
                     subtitle: 'Uygulama açılırken yeni sürümü ara',
                     trailing: Ios27Switch(
                       value: _store.autoUpdateCheck,
-                      activeColor: _red,
                       onChanged: _setAutoUpdate,
                     ),
                   ),
@@ -99,12 +259,11 @@ class _SettingsViewState extends State<SettingsView> {
                 children: [
                   IosGlassTile(
                     icon: CupertinoIcons.bell_fill,
-                    iconColor: _red,
+                    iconColor: CupertinoColors.systemRed,
                     title: 'Yarış Bildirimleri',
                     subtitle: 'Seans başlangıçları ve haberler',
                     trailing: Ios27Switch(
                       value: _store.raceNotifications,
-                      activeColor: _red,
                       onChanged: _store.setRaceNotifications,
                     ),
                   ),
@@ -115,7 +274,6 @@ class _SettingsViewState extends State<SettingsView> {
                     subtitle: 'Kırmızı bayrak ve güvenlik aracı',
                     trailing: Ios27Switch(
                       value: _store.liveTrackEvents,
-                      activeColor: _red,
                       onChanged: _store.setLiveTrackEvents,
                     ),
                   ),
@@ -123,28 +281,100 @@ class _SettingsViewState extends State<SettingsView> {
               ),
             ),
 
-            // Hakkında bilgisi
+            // Depolama
             SliverToBoxAdapter(
               child: IosGlassSection(
-                header: 'Hakkında',
+                header: 'Depolama',
                 children: [
                   IosGlassTile(
-                    icon: CupertinoIcons.info_circle_fill,
+                    icon: CupertinoIcons.trash_fill,
                     iconColor: CupertinoColors.systemGrey,
-                    title: 'Sürüm',
-                    trailing: Text(
-                      _versionLabel,
-                      style: TextStyle(
-                        fontSize: 15,
-                        color: CupertinoColors.secondaryLabel.resolveFrom(context),
-                      ),
-                    ),
+                    title: 'Önbelleği Temizle',
+                    trailing: ValueTrailing(
+                        _cacheSize == null ? '…' : AppCache.label(_cacheSize!)),
+                    onTap: _clearCache,
+                  ),
+                  IosGlassTile(
+                    icon: CupertinoIcons.arrow_counterclockwise,
+                    iconColor: CupertinoColors.systemRed,
+                    title: 'Ayarları Sıfırla',
+                    onTap: _resetSettings,
                   ),
                 ],
               ),
             ),
 
-            const SliverToBoxAdapter(child: SizedBox(height: 100)),
+            // Açık kaynak
+            SliverToBoxAdapter(
+              child: IosGlassSection(
+                header: 'Açık Kaynak',
+                children: [
+                  IosGlassTile(
+                    icon: CupertinoIcons.chevron_left_slash_chevron_right,
+                    iconColor: CupertinoColors.label,
+                    title: 'GitHub Sayfası',
+                    subtitle: 'Kaynak kodu',
+                    onTap: () => openLink(_github),
+                  ),
+                  IosGlassTile(
+                    icon: CupertinoIcons.exclamationmark_bubble_fill,
+                    iconColor: CupertinoColors.systemOrange,
+                    title: 'Hata Bildir veya Öner',
+                    onTap: _reportIssue,
+                  ),
+                  IosGlassTile(
+                    icon: CupertinoIcons.list_bullet,
+                    iconColor: CupertinoColors.systemBlue,
+                    title: 'Sürüm Notları',
+                    onTap: () => openLink('$_github/releases'),
+                  ),
+                  IosGlassTile(
+                    icon: CupertinoIcons.share,
+                    iconColor: CupertinoColors.systemGreen,
+                    title: 'Uygulamayı Paylaş',
+                    onTap: _share,
+                  ),
+                ],
+              ),
+            ),
+
+            // Hakkında
+            SliverToBoxAdapter(
+              child: IosGlassSection(
+                header: 'Hakkında',
+                children: [
+                  IosGlassTile(
+                    icon: CupertinoIcons.hand_raised_fill,
+                    iconColor: CupertinoColors.systemBlue,
+                    title: 'Veri ve Gizlilik',
+                    onTap: () => Navigator.of(context).push(CupertinoPageRoute(
+                        builder: (_) => const DataSourcesView())),
+                  ),
+                  IosGlassTile(
+                    icon: CupertinoIcons.doc_text_fill,
+                    iconColor: CupertinoColors.systemGrey,
+                    title: 'Açık Kaynak Lisansları',
+                    onTap: () => Navigator.of(context).push(
+                        CupertinoPageRoute(builder: (_) => const LicensesView())),
+                  ),
+                ],
+              ),
+            ),
+
+            const SliverToBoxAdapter(child: _ProjectInfo()),
+
+            if (_version != null)
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: BuildNumberLabel(
+                    version: _version!.version,
+                    build: '${_version!.build}',
+                  ),
+                ),
+              ),
+
+            const SliverToBoxAdapter(child: SizedBox(height: 32)),
           ],
         ),
       ),
@@ -179,14 +409,16 @@ class _AppearancePicker extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
             children: [
               for (final (mode, label) in _options)
-                _AppearanceOption(
-                  mode: mode,
-                  label: label,
-                  selected: selected == mode,
-                  onTap: () {
-                    if (selected != mode) HapticFeedback.selectionClick();
-                    onChanged(mode);
-                  },
+                Expanded(
+                  child: _AppearanceOption(
+                    mode: mode,
+                    label: label,
+                    selected: selected == mode,
+                    onTap: () {
+                      if (selected != mode) Haptics.selectionClick();
+                      onChanged(mode);
+                    },
+                  ),
                 ),
             ],
           ),
@@ -215,8 +447,6 @@ class _AppearanceOption extends StatelessWidget {
     required this.onTap,
   });
 
-  static const _red = Color(0xFFE10600);
-
   @override
   Widget build(BuildContext context) {
     final labelColor = CupertinoColors.label.resolveFrom(context);
@@ -235,7 +465,7 @@ class _AppearanceOption extends StatelessWidget {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
-                color: selected ? _red : const Color(0x00000000),
+                color: selected ? accentOf(context) : const Color(0x00000000),
                 width: 2,
               ),
             ),
@@ -244,6 +474,8 @@ class _AppearanceOption extends StatelessWidget {
           const SizedBox(height: 8),
           Text(
             label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: TextStyle(
               fontSize: 13,
               fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
@@ -256,7 +488,126 @@ class _AppearanceOption extends StatelessWidget {
                 ? CupertinoIcons.checkmark_circle_fill
                 : CupertinoIcons.circle,
             size: 22,
-            color: selected ? _red : idle,
+            color: selected ? accentOf(context) : idle,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Vurgu rengi seçici.
+class _AccentPicker extends StatelessWidget {
+  final AppAccent selected;
+  final ValueChanged<AppAccent> onChanged;
+  const _AccentPicker({required this.selected, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 13, 16, 13),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              const Expanded(
+                child: Text('Vurgu Rengi',
+                    style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w500,
+                        letterSpacing: -0.3)),
+              ),
+              Text(selected.label,
+                  style: TextStyle(
+                      fontSize: 15,
+                      color:
+                          CupertinoColors.secondaryLabel.resolveFrom(context))),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              for (final a in AppAccent.values)
+                Expanded(
+                  child: Semantics(
+                    button: true,
+                    selected: a == selected,
+                    label: a.label,
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () {
+                        if (a != selected) Haptics.selectionClick();
+                        onChanged(a);
+                      },
+                      child: SizedBox(
+                        height: 40,
+                        child: Center(
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 180),
+                            width: 32,
+                            height: 32,
+                            padding: const EdgeInsets.all(3),
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                width: 2,
+                                color: a == selected
+                                    ? a.color.resolveFrom(context)
+                                    : const Color(0x00000000),
+                              ),
+                            ),
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: a.color.resolveFrom(context),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Yazı boyutu; sistem ayarının üzerine eklenir.
+class _TextSizePicker extends StatelessWidget {
+  final AppTextSize selected;
+  final ValueChanged<AppTextSize> onChanged;
+  const _TextSizePicker({required this.selected, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 13, 16, 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('Yazı Boyutu',
+              style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w500,
+                  letterSpacing: -0.3)),
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            child: CupertinoSlidingSegmentedControl<AppTextSize>(
+              groupValue: selected,
+              children: {
+                for (final s in AppTextSize.values)
+                  s: Text(s.label,
+                      maxLines: 1,
+                      textScaler: TextScaler.noScaling,
+                      style: const TextStyle(fontSize: 13)),
+              },
+              onValueChanged: (v) => onChanged(v ?? selected),
+            ),
           ),
         ],
       ),
@@ -340,7 +691,7 @@ class _MiniScreen extends StatelessWidget {
             width: 10,
             height: 10,
             decoration: BoxDecoration(
-              color: const Color(0xFFE10600),
+              color: accentOf(context),
               borderRadius: BorderRadius.circular(3),
             ),
           ),
@@ -363,6 +714,41 @@ class _MiniScreen extends StatelessWidget {
           tile(),
           const SizedBox(height: 6),
           tile(),
+        ],
+      ),
+    );
+  }
+}
+
+/// Sayfanın altındaki kısa proje tanıtımı.
+class _ProjectInfo extends StatelessWidget {
+  const _ProjectInfo();
+
+  @override
+  Widget build(BuildContext context) {
+    final secondary = CupertinoColors.secondaryLabel.resolveFrom(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(40, 36, 40, 0),
+      child: Column(
+        children: [
+          Icon(CupertinoIcons.info_circle, size: 52, color: secondary),
+          const SizedBox(height: 12),
+          Text(
+            'Project Eureka',
+            style: TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.w700,
+              color: CupertinoColors.label.resolveFrom(context),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Türk F1 tutkunlarının haberleri, puan durumunu ve yarış '
+                'analizlerini tek yerden Türkçe takip edebilmesi için '
+                'geliştirilen açık kaynaklı bir uygulama.',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 13, height: 1.4, color: secondary),
+          ),
         ],
       ),
     );

@@ -166,8 +166,8 @@ class _UpdaterViewState extends State<UpdaterView> {
     return [
       const SizedBox(height: 48),
       if (tick) ...[
-        const Icon(CupertinoIcons.checkmark_circle_fill,
-            size: 56, color: CupertinoColors.systemGreen),
+        Icon(CupertinoIcons.checkmark_circle_fill,
+            size: 56, color: CupertinoColors.systemGreen.resolveFrom(context)),
         const SizedBox(height: 16),
       ],
       Text(title,

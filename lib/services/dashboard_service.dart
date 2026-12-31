@@ -1,172 +1,114 @@
 import 'dart:convert';
 import 'package:flutter/cupertino.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
 
+import '../data/f1_circuits.dart';
+import '../data/tr_cities.dart';
+
 class WeatherData {
   final double temperature;
-  final String iconCode;
+
+  /// WMO hava durumu kodu (Open-Meteo).
+  final int code;
+  final bool isDay;
   final String cityName;
 
-  WeatherData({required this.temperature, required this.iconCode, required this.cityName});
+  WeatherData({
+    required this.temperature,
+    required this.code,
+    required this.isDay,
+    required this.cityName,
+  });
 
-  IconData get icon {
-    if (iconCode.startsWith('01')) return CupertinoIcons.sun_max_fill;
-    if (iconCode.startsWith('02')) return CupertinoIcons.cloud_sun_fill;
-    if (iconCode.startsWith('03') || iconCode.startsWith('04')) return CupertinoIcons.cloud_fill;
-    if (iconCode.startsWith('09') || iconCode.startsWith('10')) return CupertinoIcons.cloud_rain_fill;
-    if (iconCode.startsWith('11')) return CupertinoIcons.cloud_bolt_rain_fill;
-    if (iconCode.startsWith('13')) return CupertinoIcons.snow;
-    if (iconCode.startsWith('50')) return CupertinoIcons.cloud_fog_fill;
-    return CupertinoIcons.cloud_sun_fill;
-  }
+  /// "4°C" veya "39°F"
+  String label(bool fahrenheit) => fahrenheit
+      ? '${(temperature * 9 / 5 + 32).round()}°F'
+      : '${temperature.round()}°C';
+
+  IconData get icon => switch (code) {
+        0 || 1 => isDay ? CupertinoIcons.sun_max_fill : CupertinoIcons.moon_fill,
+        2 => isDay ? CupertinoIcons.cloud_sun_fill : CupertinoIcons.cloud_moon_fill,
+        45 || 48 => CupertinoIcons.cloud_fog_fill,
+        >= 51 && <= 67 || >= 80 && <= 82 => CupertinoIcons.cloud_rain_fill,
+        >= 71 && <= 77 || 85 || 86 => CupertinoIcons.snow,
+        >= 95 => CupertinoIcons.cloud_bolt_rain_fill,
+        _ => CupertinoIcons.cloud_fill,
+      };
 }
 
 class NextRaceInfo {
+  final int meetingKey;
   final String circuitName;
   final String meetingName;
   final String countryName;
-  final String countryFlag;
-  final String circuitImageUrl;
-  final String circuitLength;
-  final int totalLaps;
-  final int drsZones;
-  final String lapRecord;
-  final String lapRecordHolder;
-  final DateTime raceDate;
-  final String countdownText;
+
+  /// Hafta sonunun ilk seansı.
+  final DateTime start;
+  final F1Circuit? circuit;
 
   NextRaceInfo({
+    required this.meetingKey,
     required this.circuitName,
     required this.meetingName,
     required this.countryName,
-    required this.countryFlag,
-    required this.circuitImageUrl,
-    required this.circuitLength,
-    required this.totalLaps,
-    required this.drsZones,
-    required this.lapRecord,
-    required this.lapRecordHolder,
-    required this.raceDate,
-    required this.countdownText,
-  });
+    required this.start,
+  }) : circuit = F1Circuit.find(circuitName, meetingName);
 
-  factory NextRaceInfo.fallback() {
-    return NextRaceInfo(
-      circuitName: 'Autódromo Hermanos Rodríguez',
-      meetingName: 'Mexico City Grand Prix',
-      countryName: 'Meksika',
-      countryFlag: '🇲🇽',
-      circuitImageUrl: 'https://media.formula1.com/image/upload/f_auto,c_limit,w_1440,q_auto/f_auto/q_auto/content/dam/fom-website/2018-redesign-assets/Circuit%20maps%2016x9/Mexico_Circuit.png',
-      circuitLength: '4.304 km',
-      totalLaps: 71,
-      drsZones: 3,
-      lapRecord: '1:17.774',
-      lapRecordHolder: 'Valtteri Bottas (2021)',
-      raceDate: DateTime.now().add(const Duration(days: 1, hours: 7)),
-      countdownText: '1 gün 7 sa',
-    );
+  String get countdownText {
+    final diff = start.difference(DateTime.now());
+    if (diff.isNegative) return 'Bu hafta sonu';
+    if (diff.inDays > 0) return '${diff.inDays} gün ${diff.inHours % 24} sa';
+    if (diff.inHours > 0) return '${diff.inHours} sa ${diff.inMinutes % 60} dk';
+    return '${diff.inMinutes} dakika';
   }
 }
 
 class DashboardService {
-  static String get _weatherApiKey => dotenv.env['OPENWEATHER_API_KEY'] ?? '';
-
-  static Future<NextRaceInfo> fetchNextRace() async {
-    try {
-      final currentYear = DateTime.now().year;
-      final url = 'https://api.openf1.org/v1/meetings?year=$currentYear';
-      final res = await http.get(Uri.parse(url)).timeout(const Duration(seconds: 5));
-
-      if (res.statusCode == 200) {
-        final List list = json.decode(res.body);
-        final now = DateTime.now().toUtc();
-
-        Map<String, dynamic>? nextMeeting;
-        DateTime? nextDate;
-
-        for (var item in list) {
-          final dateStr = item['date_start'] as String?;
-          if (dateStr != null) {
-            final d = DateTime.tryParse(dateStr)?.toUtc();
-            if (d != null && d.isAfter(now)) {
-              if (nextDate == null || d.isBefore(nextDate)) {
-                nextDate = d;
-                nextMeeting = item;
-              }
-            }
-          }
-        }
-
-        if (nextMeeting != null && nextDate != null) {
-          final diff = nextDate.difference(now);
-          final days = diff.inDays;
-          final hours = diff.inHours % 24;
-          final minutes = diff.inMinutes % 60;
-
-          String countdown;
-          if (days > 0) {
-            countdown = '$days gün $hours sa';
-          } else if (hours > 0) {
-            countdown = '$hours sa $minutes dk';
-          } else {
-            countdown = '$minutes dakika';
-          }
-
-          final circuit = (nextMeeting['circuit_short_name'] ??
-              nextMeeting['location'] ??
-              'Grand Prix Pist')
-              .toString();
-          final name = (nextMeeting['meeting_name'] ?? 'Formula 1 Grand Prix').toString();
-          final country = (nextMeeting['country_name'] ?? 'Yarış Ülkesi').toString();
-
-          // Ülkeye göre bayrak ve pist krokisi eşleştirmesi
-          final flag = _getCountryFlag(country);
-          final circuitImg = _getCircuitMap(circuit);
-
-          return NextRaceInfo(
-            circuitName: circuit,
-            meetingName: name,
-            countryName: country,
-            countryFlag: flag,
-            circuitImageUrl: circuitImg,
-            circuitLength: '4.304 km',
-            totalLaps: 71,
-            drsZones: 3,
-            lapRecord: '1:17.774',
-            lapRecordHolder: 'Valtteri Bottas',
-            raceDate: nextDate.toLocal(),
-            countdownText: countdown,
-          );
-        }
+  /// Süren veya sıradaki yarış hafta sonu; takvim alınamazsa null.
+  /// Sezon bittiyse gelecek yılın takvimine bakar.
+  static Future<NextRaceInfo?> fetchNextRace() async {
+    final now = DateTime.now();
+    for (final year in [now.year, now.year + 1]) {
+      try {
+        final res = await http
+            .get(Uri.parse('https://api.openf1.org/v1/meetings?year=$year'))
+            .timeout(const Duration(seconds: 8));
+        if (res.statusCode != 200) continue;
+        final race = pickNextRace(json.decode(utf8.decode(res.bodyBytes)), now);
+        if (race != null) return race;
+      } catch (e) {
+        debugPrint('fetchNextRace hatası: $e');
       }
-    } catch (e) {
-      debugPrint('fetchNextRace Hatası: $e');
     }
-
-    return NextRaceInfo.fallback();
+    return null;
   }
 
-  // Ülke adına göre bayrak emojisi
-  static String _getCountryFlag(String country) {
-    final lower = country.toLowerCase();
-    if (lower.contains('mexico') || lower.contains('meksika')) return '🇲🇽';
-    if (lower.contains('brazil') || lower.contains('brezilya')) return '🇧🇷';
-    if (lower.contains('united states') || lower.contains('usa') || lower.contains('amerika')) return '🇺🇸';
-    if (lower.contains('abu dhabi') || lower.contains('uae') || lower.contains('bae')) return '🇦🇪';
-    if (lower.contains('qatar') || lower.contains('katar')) return '🇶🇦';
-    if (lower.contains('las vegas')) return '🇺🇸';
-    if (lower.contains('italy') || lower.contains('italya')) return '🇮🇹';
-    if (lower.contains('monaco')) return '🇲🇨';
-    if (lower.contains('spain') || lower.contains('ispanya')) return '🇪🇸';
-    if (lower.contains('great britain') || lower.contains('uk') || lower.contains('ingiltere')) return '🇬🇧';
-    return '🏁';
-  }
-
-  // Piste göre harita görseli (yüklenemezse varsayılan F1 pist krokisi)
-  static String _getCircuitMap(String circuit) {
-    return 'https://media.formula1.com/image/upload/f_auto,c_limit,w_1440,q_auto/f_auto/q_auto/content/dam/fom-website/2018-redesign-assets/Circuit%20maps%2016x9/Mexico_Circuit.png';
+  /// Testleri ve iptal edilen yarışları atlar.
+  @visibleForTesting
+  static NextRaceInfo? pickNextRace(List meetings, DateTime now) {
+    NextRaceInfo? next;
+    for (final m in meetings.whereType<Map>()) {
+      final start = DateTime.tryParse('${m['date_start']}');
+      final end = DateTime.tryParse('${m['date_end']}') ?? start;
+      final name = '${m['meeting_name'] ?? 'Grand Prix'}';
+      if (start == null ||
+          !end!.isAfter(now) ||
+          m['is_cancelled'] == true ||
+          name.toLowerCase().contains('testing')) {
+        continue;
+      }
+      if (next == null || start.isBefore(next.start)) {
+        next = NextRaceInfo(
+          meetingKey: (m['meeting_key'] as num?)?.toInt() ?? 0,
+          circuitName: '${m['circuit_short_name'] ?? m['location'] ?? ''}',
+          meetingName: name,
+          countryName: '${m['country_name'] ?? ''}',
+          start: start.toLocal(),
+        );
+      }
+    }
+    return next;
   }
 
   /// Cihazdan konum izni ister ve anlık koordinatları döner
@@ -324,6 +266,12 @@ class DashboardService {
       'sao paulo': 'br',
       'interlagos': 'br',
 
+      // Portekiz, Türkiye, Malezya
+      'portugal': 'pt',
+      'turkey': 'tr',
+      'türkiye': 'tr',
+      'malaysia': 'my',
+
       // Katar
       'qatar': 'qa',
       'katar': 'qa',
@@ -348,39 +296,35 @@ class DashboardService {
     return 'https://flagcdn.com/w160/un.png';
   }
 
-  /// Konumu alıp OpenWeather'dan anlık hava durumunu çeker
+  /// Konumu alıp Open-Meteo'dan (anahtar istemez) anlık hava durumunu çeker;
+  /// alınamazsa null.
   static Future<WeatherData?> fetchCurrentWeather() async {
-    // 1. Önce cihaz konumunu almaya çalış
+    // Önce cihaz konumunu almaya çalış
     final position = await _determinePosition();
 
     // Konum alındıysa cihaz koordinatları, alınamadıysa varsayılan koordinat
     final double lat = position?.latitude ?? 38.68;
     final double lon = position?.longitude ?? 39.22;
 
-    if (_weatherApiKey.isEmpty) {
-      return WeatherData(temperature: 19.0, iconCode: '01d', cityName: 'name');
-    }
-
     try {
-      final url =
-          'https://api.openweathermap.org/data/2.5/weather?lat=$lat&lon=$lon&units=metric&appid=$_weatherApiKey';
-      final res = await http.get(Uri.parse(url)).timeout(const Duration(seconds: 4));
+      // Hava durumu için ~1 km yeterli; tam konum gönderilmez.
+      final url = 'https://api.open-meteo.com/v1/forecast'
+          '?latitude=${lat.toStringAsFixed(2)}&longitude=${lon.toStringAsFixed(2)}'
+          '&current=temperature_2m,weather_code,is_day';
+      final res = await http.get(Uri.parse(url)).timeout(const Duration(seconds: 6));
 
       if (res.statusCode == 200) {
-        final data = json.decode(res.body);
-        final temp = (data['main']['temp'] as num).toDouble();
-        final icon = data['weather']?[0]?['icon'] as String? ?? '01d';
-        final city = data['name'] as String? ?? 'Elâzığ'; // Şehir adı
-
+        final current = json.decode(res.body)['current'];
         return WeatherData(
-          temperature: temp,
-          iconCode: icon,
-          cityName: city,
+          temperature: (current['temperature_2m'] as num).toDouble(),
+          code: (current['weather_code'] as num).toInt(),
+          isDay: current['is_day'] != 0,
+          cityName: nearestTrCity(lat, lon) ?? 'Konumunuz',
         );
       }
     } catch (_) {}
 
-    return WeatherData(temperature: 19.0, iconCode: '01d', cityName: 'Elâzığ');
+    return null;
   }
 
   static String getGreeting() {
@@ -391,20 +335,4 @@ class DashboardService {
     return 'İyi geceler';
   }
 
-  static Map<String, String> getCountdownToNextRace() {
-    final now = DateTime.now();
-    int daysUntilSunday = (DateTime.sunday - now.weekday) % 7;
-    if (daysUntilSunday == 0 && now.hour >= 18) {
-      daysUntilSunday = 7;
-    }
-    final targetRace = DateTime(now.year, now.month, now.day + daysUntilSunday, 16, 0);
-    final diff = targetRace.difference(now);
-
-    final days = diff.inDays;
-    final hours = diff.inHours % 24;
-
-    return {
-      'label': days > 0 ? '$days gün $hours sa' : '$hours saat kaldı',
-    };
-  }
 }

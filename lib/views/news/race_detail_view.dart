@@ -1,14 +1,49 @@
 import 'package:flutter/cupertino.dart';
+
+import '../../core/theme/accent.dart';
+import '../../core/theme/app_surface.dart';
 import '../../services/dashboard_service.dart';
+import '../../widgets/app_image.dart';
+import '../ai/race_analysis_data.dart';
 import 'package:eureka/views/news/circuit_navigation_card.dart';
 
-class RaceDetailView extends StatelessWidget {
+class RaceDetailView extends StatefulWidget {
   final NextRaceInfo race;
 
   const RaceDetailView({super.key, required this.race});
 
   @override
+  State<RaceDetailView> createState() => _RaceDetailViewState();
+}
+
+class _RaceDetailViewState extends State<RaceDetailView> {
+  NextRaceInfo get race => widget.race;
+
+  late final Future<List<SessionInfo>> _sessions = _loadSessions();
+
+  Future<List<SessionInfo>> _loadSessions() async {
+    final rows = await OpenF1.instance
+        .get('sessions', {'meeting_key': '${race.meetingKey}'});
+    return rows.map(SessionInfo.fromJson).toList()
+      ..sort((a, b) => a.start.compareTo(b.start));
+  }
+
+  static String _when(DateTime utc) {
+    const days = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
+    const months = [
+      'Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz',
+      'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'
+    ];
+    final d = utc.toLocal();
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${d.day} ${months[d.month - 1]} ${days[d.weekday - 1]} ${two(d.hour)}:${two(d.minute)}';
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final circuit = race.circuit;
+    final accent = accentOf(context);
+    final secondary = CupertinoColors.secondaryLabel.resolveFrom(context);
     final flagUrl = DashboardService.getCountryFlagUrl(race.countryName);
 
     return CupertinoPageScaffold(
@@ -28,21 +63,7 @@ class RaceDetailView extends StatelessWidget {
             // 1. ÜST KART: En Üstte Kalan Süre, Altında Bayrak Fotoğrafı ve Ülke/Yarış Başlığı
             Container(
               padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(
-                color: CupertinoColors.secondarySystemGroupedBackground.resolveFrom(context),
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(
-                  color: CupertinoColors.systemGrey5.resolveFrom(context),
-                  width: 0.8,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: CupertinoColors.black.withValues(alpha: 0.03),
-                    blurRadius: 10,
-                    offset: const Offset(0, 3),
-                  ),
-                ],
-              ),
+              decoration: cardDecoration(context, radius: 20),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -51,19 +72,19 @@ class RaceDetailView extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Row(
-                        children: const [
+                        children: [
                           Icon(
                             CupertinoIcons.timer,
                             size: 14,
-                            color: Color(0xFFE10600),
+                            color: accent,
                           ),
                           SizedBox(width: 5),
                           Text(
-                            'YARIŞA KALAN SÜRE',
+                            'HAFTA SONUNA KALAN',
                             style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w800,
-                              color: CupertinoColors.secondaryLabel,
+                              color: CupertinoColors.secondaryLabel.resolveFrom(context),
                               letterSpacing: 0.5,
                             ),
                           ),
@@ -72,15 +93,15 @@ class RaceDetailView extends StatelessWidget {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3.5),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFE10600).withValues(alpha: 0.12),
+                          color: accent.withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Text(
                           race.countdownText,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w900,
-                            color: Color(0xFFE10600),
+                            color: accent,
                             letterSpacing: 0.2,
                           ),
                         ),
@@ -105,7 +126,7 @@ class RaceDetailView extends StatelessWidget {
                             ),
                             borderRadius: BorderRadius.circular(8),
                           ),
-                          child: Image.network(
+                          child: AppImage(
                             flagUrl,
                             width: 54,
                             height: 36,
@@ -113,11 +134,11 @@ class RaceDetailView extends StatelessWidget {
                             errorBuilder: (_, _, _) => Container(
                               width: 54,
                               height: 36,
-                              color: CupertinoColors.systemGrey5,
-                              child: const Icon(
+                              color: CupertinoColors.systemGrey5.resolveFrom(context),
+                              child: Icon(
                                 CupertinoIcons.flag_fill,
                                 size: 18,
-                                color: CupertinoColors.systemGrey,
+                                color: CupertinoColors.systemGrey.resolveFrom(context),
                               ),
                             ),
                           ),
@@ -131,11 +152,11 @@ class RaceDetailView extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              race.countryName.toUpperCase(),
-                              style: const TextStyle(
+                              circuit?.country ?? race.countryName,
+                              style: TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w800,
-                                color: Color(0xFFE10600),
+                                color: accent,
                                 letterSpacing: 0.6,
                               ),
                             ),
@@ -153,10 +174,10 @@ class RaceDetailView extends StatelessWidget {
                             const SizedBox(height: 2),
                             Text(
                               race.circuitName,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w500,
-                                color: CupertinoColors.secondaryLabel,
+                                color: CupertinoColors.secondaryLabel.resolveFrom(context),
                               ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
@@ -172,137 +193,136 @@ class RaceDetailView extends StatelessWidget {
 
             const SizedBox(height: 16),
 
-            // 2. KUŞBAKIŞI PİST KROKİSİ KARTI
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: CupertinoColors.secondarySystemGroupedBackground.resolveFrom(context),
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(
-                  color: CupertinoColors.systemGrey5.resolveFrom(context),
-                  width: 0.8,
-                ),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: const [
-                      Icon(CupertinoIcons.map, size: 16, color: CupertinoColors.secondaryLabel),
-                      SizedBox(width: 6),
-                      Text(
-                        'PİST DÜZENİ VE KUŞBAKIŞI HARİTA',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: CupertinoColors.secondaryLabel,
-                          letterSpacing: 0.4,
-                        ),
+            // 2. PİST HARİTASI (bu pist için görsel varsa)
+            if (circuit?.mapUrl != null) ...[
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: cardDecoration(context, radius: 20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Pist Haritası',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: secondary,
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(14),
-                    child: Container(
-                      color: CupertinoColors.systemGrey6.resolveFrom(context),
-                      padding: const EdgeInsets.all(12),
-                      child: Image.network(
-                        race.circuitImageUrl,
-                        height: 210,
-                        width: double.infinity,
-                        fit: BoxFit.contain,
-                        errorBuilder: (_, _, _) => Container(
-                          height: 180,
-                          alignment: Alignment.center,
-                          child: const Icon(
-                            CupertinoIcons.map_pin_ellipse,
-                            size: 48,
-                            color: CupertinoColors.systemGrey3,
+                    ),
+                    const SizedBox(height: 12),
+                    // Harita çizgileri koyu olduğu için zemin iki modda da açık.
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(14),
+                      child: Container(
+                        color: const Color(0xFFF2F2F7),
+                        padding: const EdgeInsets.all(12),
+                        child: AppImage(
+                          circuit!.mapUrl!,
+                          height: 210,
+                          width: double.infinity,
+                          fit: BoxFit.contain,
+                          errorBuilder: (_, _, _) => const Center(
+                            child: Icon(
+                              CupertinoIcons.map_pin_ellipse,
+                              size: 48,
+                              color: Color(0xFFC7C7CC),
+                            ),
                           ),
                         ),
                       ),
                     ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+            ],
+
+            // 3. PİST BİLGİLERİ
+            if (circuit != null && circuit.isCurrent) ...[
+              Row(
+                children: [
+                  Expanded(
+                    child: _buildMetricBox(
+                      context,
+                      label: 'PİST UZUNLUĞU',
+                      val: '${circuit.lengthKm!.toStringAsFixed(3)} km',
+                      icon: CupertinoIcons.arrow_left_right,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: _buildMetricBox(
+                      context,
+                      label: 'TUR SAYISI',
+                      val: '${circuit.laps} Tur',
+                      icon: CupertinoIcons.repeat,
+                    ),
                   ),
                 ],
               ),
-            ),
-
-            const SizedBox(height: 16),
-
-            // 3. PİST TEKNİK GÖSTERGELERİ (Grid)
-            Row(
-              children: [
-                Expanded(
-                  child: _buildMetricBox(
-                    context,
-                    label: 'PİST UZUNLUĞU',
-                    val: race.circuitLength,
-                    icon: CupertinoIcons.arrow_left_right,
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: _buildMetricBox(
+                      context,
+                      label: 'YARIŞ MESAFESİ',
+                      val: '~${circuit.distanceKm!.round()} km',
+                      icon: CupertinoIcons.flag,
+                    ),
                   ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: _buildMetricBox(
-                    context,
-                    label: 'TUR SAYISI',
-                    val: '${race.totalLaps} Tur',
-                    icon: CupertinoIcons.repeat,
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: _buildMetricBox(
+                      context,
+                      label: 'İLK GRAND PRIX',
+                      val: '${circuit.firstGp}',
+                      icon: CupertinoIcons.calendar,
+                    ),
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(
-                  child: _buildMetricBox(
-                    context,
-                    label: 'DRS BÖLGESİ',
-                    val: '${race.drsZones} Bölge',
-                    icon: CupertinoIcons.wind,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: _buildMetricBox(
-                    context,
-                    label: 'TUR REKORU',
-                    val: race.lapRecord,
-                    subtitle: race.lapRecordHolder,
-                    icon: CupertinoIcons.stopwatch,
-                  ),
-                ),
-              ],
-            ),
-
-            const SizedBox(height: 16),
-
-            // 4. HAFTA SONU SEANS TAKVİMİ
-            CupertinoListSection.insetGrouped(
-              margin: EdgeInsets.zero,
-              header: const Text(
-                'HAFTA SONU SEANS PROGRAMI',
-                style: TextStyle(letterSpacing: 0.3),
+                ],
               ),
-              children: const [
-                CupertinoListTile(
-                  title: Text('1. Antrenman (FP1)', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-                  trailing: Text('Cuma 21:30', style: TextStyle(fontSize: 13, color: CupertinoColors.secondaryLabel)),
-                ),
-                CupertinoListTile(
-                  title: Text('2. Antrenman (FP2)', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-                  trailing: Text('Cumartesi 01:00', style: TextStyle(fontSize: 13, color: CupertinoColors.secondaryLabel)),
-                ),
-                CupertinoListTile(
-                  title: Text('Sıralama Turları', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-                  trailing: Text('Cumartesi 00:00', style: TextStyle(fontSize: 13, color: CupertinoColors.secondaryLabel)),
-                ),
-                CupertinoListTile(
-                  title: Text('Büyük Yarış (Grand Prix)', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Color(0xFFE10600))),
-                  trailing: Text('Pazar 23:00', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
-                ),
-              ],
+              const SizedBox(height: 16),
+            ],
+
+            // 4. HAFTA SONU SEANS TAKVİMİ (OpenF1, yerel saatle)
+            FutureBuilder<List<SessionInfo>>(
+              future: _sessions,
+              builder: (context, snap) {
+                final sessions = snap.data ?? const <SessionInfo>[];
+                final waiting = snap.connectionState != ConnectionState.done;
+                return CupertinoListSection.insetGrouped(
+                  margin: EdgeInsets.zero,
+                  header: const Text('Hafta Sonu Programı'),
+                  children: [
+                    if (sessions.isEmpty)
+                      CupertinoListTile(
+                        title: waiting
+                            ? const CupertinoActivityIndicator()
+                            : Text('Program henüz yayınlanmadı.',
+                                style:
+                                    TextStyle(fontSize: 14, color: secondary)),
+                      ),
+                    for (final s in sessions)
+                      CupertinoListTile(
+                        title: Text(
+                          sessionNameTr(s.name),
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: s.name == 'Race'
+                                ? accent
+                                : null,
+                          ),
+                        ),
+                        trailing: Text(
+                          _when(s.start),
+                          style: TextStyle(fontSize: 13, color: secondary),
+                        ),
+                      ),
+                  ],
+                );
+              },
             ),
             const SizedBox(height: 16),
             CircuitNavigationCard(
@@ -326,27 +346,20 @@ class RaceDetailView extends StatelessWidget {
       }) {
     return Container(
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: CupertinoColors.secondarySystemGroupedBackground.resolveFrom(context),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: CupertinoColors.systemGrey5.resolveFrom(context),
-          width: 0.8,
-        ),
-      ),
+      decoration: cardDecoration(context, radius: 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(icon, size: 14, color: CupertinoColors.secondaryLabel),
+              Icon(icon, size: 14, color: CupertinoColors.secondaryLabel.resolveFrom(context)),
               const SizedBox(width: 4),
               Text(
                 label,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 10,
                   fontWeight: FontWeight.w700,
-                  color: CupertinoColors.secondaryLabel,
+                  color: CupertinoColors.secondaryLabel.resolveFrom(context),
                   letterSpacing: 0.3,
                 ),
               ),
@@ -367,9 +380,9 @@ class RaceDetailView extends StatelessWidget {
               subtitle,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 11,
-                color: CupertinoColors.tertiaryLabel,
+                color: CupertinoColors.tertiaryLabel.resolveFrom(context),
               ),
             ),
           ],

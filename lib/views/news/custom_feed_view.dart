@@ -4,9 +4,16 @@ import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:xml/xml.dart';
+import '../../services/profile_store.dart';
+import '../../core/haptics.dart';
+import '../../core/theme/accent.dart';
 import '../../models/news_model.dart';
 import '../../services/city_rss_service.dart';
+import '../../core/theme/app_surface.dart';
+import '../../services/backup_service.dart';
 import '../../services/dashboard_service.dart';
+import '../../services/rss_service.dart';
+import '../../widgets/app_image.dart';
 import 'news_detail_view.dart';
 
 // Feed metadata öğesi (Şehir veya Manuel)
@@ -58,7 +65,7 @@ class _CustomFeedViewState extends State<CustomFeedView> {
 
   Future<void> _initializeFeeds() async {
     final prefs = await SharedPreferences.getInstance();
-    final manualUrls = prefs.getStringList('custom_rss_urls') ?? [];
+    final manualUrls = prefs.getStringList(BackupService.rssKey) ?? [];
 
     // 1. Şehre özel akışları çek
     final cityList = CityRssService.getFeedsForCity(_weather?.cityName);
@@ -92,37 +99,37 @@ class _CustomFeedViewState extends State<CustomFeedView> {
       });
     }
 
-    if (_selectedFeedUrl != null) {
+    if (mounted && _selectedFeedUrl != null) {
       _fetchFeedContent(_selectedFeedUrl!);
     }
   }
 
   Future<void> _addFeed(String rawUrl) async {
     String cleanUrl = rawUrl.trim();
-    if (cleanUrl.isEmpty) return;
 
     if (!cleanUrl.startsWith('http://') && !cleanUrl.startsWith('https://')) {
       cleanUrl = 'https://$cleanUrl';
     }
 
+    if (!isWebUrl(cleanUrl)) return;
+
     final prefs = await SharedPreferences.getInstance();
-    final currentList = prefs.getStringList('custom_rss_urls') ?? [];
+    final currentList = prefs.getStringList(BackupService.rssKey) ?? [];
 
     if (!currentList.contains(cleanUrl)) {
       currentList.add(cleanUrl);
-      await prefs.setStringList('custom_rss_urls', currentList);
+      await prefs.setStringList(BackupService.rssKey, currentList);
     }
 
+    _selectedFeedUrl = cleanUrl;
     await _initializeFeeds();
-    setState(() => _selectedFeedUrl = cleanUrl);
-    _fetchFeedContent(cleanUrl);
   }
 
   Future<void> _deleteFeed(String url) async {
     final prefs = await SharedPreferences.getInstance();
-    final currentList = prefs.getStringList('custom_rss_urls') ?? [];
+    final currentList = prefs.getStringList(BackupService.rssKey) ?? [];
     currentList.remove(url);
-    await prefs.setStringList('custom_rss_urls', currentList);
+    await prefs.setStringList(BackupService.rssKey, currentList);
 
     await _initializeFeeds();
   }
@@ -201,8 +208,8 @@ class _CustomFeedViewState extends State<CustomFeedView> {
             }
           }
 
-          final cleanTitle = title.replaceAll(RegExp(r'<[^>]*>'), '').trim();
-          final cleanDesc = desc.replaceAll(RegExp(r'<[^>]*>'), '').replaceAll('&nbsp;', ' ').trim();
+          final cleanTitle = RssService.cleanHtml(title);
+          final cleanDesc = RssService.cleanHtml(desc);
 
           parsedList.add(
             NewsItem(
@@ -215,7 +222,8 @@ class _CustomFeedViewState extends State<CustomFeedView> {
           );
         }
 
-        if (mounted) {
+        // Bu arada başka akış seçildiyse eski yanıtı gösterme.
+        if (mounted && _selectedFeedUrl == url) {
           setState(() {
             _customNews = parsedList;
             _isLoadingNews = false;
@@ -224,12 +232,13 @@ class _CustomFeedViewState extends State<CustomFeedView> {
       } else {
         throw Exception('Sunucu yanıt vermedi (Kod: ${res.statusCode})');
       }
-    } catch (e) {
-      if (mounted) {
+    } catch (_) {
+      if (mounted && _selectedFeedUrl == url) {
         setState(() {
           _customNews = [];
           _isLoadingNews = false;
-          _errorMessage = 'Akış yüklenemedi: $e';
+          _errorMessage =
+              'Akış yüklenemedi. Adresi ve internet bağlantınızı kontrol edin.';
         });
       }
     }
@@ -313,18 +322,18 @@ class _CustomFeedViewState extends State<CustomFeedView> {
                       child: Text(
                         _errorMessage!,
                         textAlign: TextAlign.center,
-                        style: const TextStyle(color: CupertinoColors.destructiveRed, fontSize: 13),
+                        style: TextStyle(color: CupertinoColors.destructiveRed.resolveFrom(context), fontSize: 13),
                       ),
                     ),
                   ),
                 )
               else if (_customNews.isEmpty)
-                  const SliverFillRemaining(
+                  SliverFillRemaining(
                     hasScrollBody: false,
                     child: Center(
                       child: Text(
                         'Bu akışta henüz haber bulunamadı.',
-                        style: TextStyle(color: CupertinoColors.secondaryLabel),
+                        style: TextStyle(color: CupertinoColors.secondaryLabel.resolveFrom(context)),
                       ),
                     ),
                   )
@@ -341,14 +350,7 @@ class _CustomFeedViewState extends State<CustomFeedView> {
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
       child: Container(
         padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: CupertinoColors.secondarySystemGroupedBackground.resolveFrom(context),
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(
-            color: CupertinoColors.systemGrey5.resolveFrom(context),
-            width: 0.8,
-          ),
-        ),
+        decoration: cardDecoration(context),
         child: Column(
           children: [
             Row(
@@ -356,10 +358,10 @@ class _CustomFeedViewState extends State<CustomFeedView> {
               children: [
                 Row(
                   children: [
-                    const Icon(CupertinoIcons.location_fill, size: 18, color: Color(0xFFE10600)),
+                    Icon(CupertinoIcons.location_fill, size: 18, color: accentOf(context)),
                     const SizedBox(width: 6),
                     Text(
-                      _weather?.cityName ?? 'Konum Alınıyor...',
+                      _weather?.cityName ?? 'Hava durumu yok',
                       style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                     ),
                   ],
@@ -373,7 +375,7 @@ class _CustomFeedViewState extends State<CustomFeedView> {
                     ),
                     const SizedBox(width: 6),
                     Text(
-                      _weather != null ? '${_weather!.temperature.round()}°C' : '--°C',
+                      _weather?.label(ProfileStore.instance.fahrenheit) ?? '--°',
                       style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900),
                     ),
                   ],
@@ -413,7 +415,7 @@ class _CustomFeedViewState extends State<CustomFeedView> {
                     // Konum bazlı yerel akışlar silinmez, bildirim verilir
                     return;
                   }
-                  HapticFeedback.heavyImpact();
+                  Haptics.heavyImpact();
                   showCupertinoModalPopup(
                     context: context,
                     builder: (ctx) => CupertinoActionSheet(
@@ -438,7 +440,7 @@ class _CustomFeedViewState extends State<CustomFeedView> {
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                   decoration: BoxDecoration(
-                    color: isSelected ? const Color(0xFFE10600) : CupertinoColors.systemGrey6.resolveFrom(context),
+                    color: isSelected ? accentOf(context) : CupertinoColors.systemGrey6.resolveFrom(context),
                     borderRadius: BorderRadius.circular(19),
                   ),
                   child: Row(
@@ -448,7 +450,7 @@ class _CustomFeedViewState extends State<CustomFeedView> {
                         Icon(
                           CupertinoIcons.placemark,
                           size: 13,
-                          color: isSelected ? CupertinoColors.white : CupertinoColors.systemGrey,
+                          color: isSelected ? CupertinoColors.white : CupertinoColors.systemGrey.resolveFrom(context),
                         ),
                         const SizedBox(width: 4),
                       ],
@@ -491,24 +493,14 @@ class _CustomFeedViewState extends State<CustomFeedView> {
               },
               child: Container(
                 padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: CupertinoColors.white,
-                  borderRadius: BorderRadius.circular(16),
-                  boxShadow: [
-                    BoxShadow(
-                      color: CupertinoColors.systemGrey.withValues(alpha: 0.12),
-                      blurRadius: 10,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-                ),
+                decoration: cardDecoration(context),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     if (item.imageUrl != null && item.imageUrl!.isNotEmpty)
                       ClipRRect(
                         borderRadius: BorderRadius.circular(12),
-                        child: Image.network(
+                        child: AppImage(
                           item.imageUrl!,
                           height: 180,
                           width: double.infinity,
@@ -531,9 +523,9 @@ class _CustomFeedViewState extends State<CustomFeedView> {
                         item.description,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 13,
-                          color: CupertinoColors.secondaryLabel,
+                          color: CupertinoColors.secondaryLabel.resolveFrom(context),
                         ),
                       ),
                     ],

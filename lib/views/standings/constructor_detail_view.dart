@@ -1,446 +1,301 @@
 import 'package:flutter/cupertino.dart';
+
+import '../../core/theme/accent.dart';
+import '../../core/theme/app_surface.dart';
+import '../../data/team_profiles.dart';
+import '../../services/season_stats.dart';
 import '../../services/standings_service.dart';
-import 'car_detail_view.dart';
+import '../../views/ai/race_analysis_data.dart' show DriverInfo;
+import '../../widgets/app_image.dart';
+import '../profile/profile_view.dart' show legibleColor;
+import 'detail_widgets.dart';
+import 'season_widgets.dart';
 
-class ConstructorDetailView extends StatelessWidget {
+class ConstructorDetailView extends StatefulWidget {
   final ConstructorStanding constructor;
-
   const ConstructorDetailView({super.key, required this.constructor});
 
-  Color _getTeamColor(String name) {
-    final lower = name.toLowerCase();
-    if (lower.contains('mercedes')) return const Color(0xFF00D2BE);
-    if (lower.contains('ferrari')) return const Color(0xFFE80020);
-    if (lower.contains('mclaren')) return const Color(0xFFFF8000);
-    if (lower.contains('red bull')) return const Color(0xFF3671C6);
-    if (lower.contains('aston')) return const Color(0xFF229971);
-    if (lower.contains('alpine')) return const Color(0xFF0093CC);
-    if (lower.contains('williams')) return const Color(0xFF64C4FF);
-    if (lower.contains('haas')) return const Color(0xFFB6BABD);
-    if (lower.contains('audi') || lower.contains('sauber') || lower.contains('kick')) return const Color(0xFF52E252);
-    if (lower.contains('rb') || lower.contains('cash app')) return const Color(0xFF6692FF);
-    if (lower.contains('cadillac')) return const Color(0xFFFFD700);
-    return const Color(0xFFE10600);
+  @override
+  State<ConstructorDetailView> createState() => _ConstructorDetailViewState();
+}
+
+/// Takım pilotunun bu takımla topladığı sezon toplamı.
+class _TeamDriver {
+  final RaceEntry last;
+  final double points;
+  final int races;
+  final DriverInfo? info;
+  const _TeamDriver(this.last, this.points, this.races, this.info);
+}
+
+class _TeamSeason {
+  final List<RaceEntry> races;
+  final Future<List<_TeamDriver>?> drivers;
+  final Future<List<(String, String)>?> summary;
+  final Future<PointsHistory?> points;
+  final Future<TeammateDuel?> duel;
+  const _TeamSeason(
+      this.races, this.drivers, this.summary, this.points, this.duel);
+}
+
+class _ConstructorDetailViewState extends State<ConstructorDetailView> {
+  final _stats = SeasonStats.instance;
+  late final _team = teamProfileOf(widget.constructor.name);
+  late Future<_TeamSeason> _season = _load();
+
+  Future<T?> _quiet<T>(Future<T?> f) => f.then<T?>((v) => v, onError: (_) => null);
+
+  Future<_TeamSeason> _load() async {
+    final id = widget.constructor.constructorId;
+    final races = await _stats.teamRaces(id);
+    if (races.isEmpty) throw StateError('Sonuç yok');
+    final team = _team;
+    return _TeamSeason(
+      races,
+      _drivers(races),
+      _summary(races),
+      team == null ? Future.value() : _quiet(_stats.teamPoints(team.openF1Name)),
+      _quiet(_stats.duel(id)),
+    );
   }
 
-  String _getTeamLogoUrl(String name) {
-    final lower = name.toLowerCase();
-    if (lower.contains('mercedes')) {
-      return 'https://media.formula1.com/content/dam/fom-website/teams/2024/mercedes-logo.png';
-    } else if (lower.contains('ferrari')) {
-      return 'https://media.formula1.com/content/dam/fom-website/teams/2024/ferrari-logo.png';
-    } else if (lower.contains('mclaren')) {
-      return 'https://media.formula1.com/content/dam/fom-website/teams/2024/mclaren-logo.png';
-    } else if (lower.contains('red bull')) {
-      return 'https://media.formula1.com/content/dam/fom-website/teams/2024/red-bull-racing-logo.png';
-    } else if (lower.contains('aston')) {
-      return 'https://media.formula1.com/content/dam/fom-website/teams/2024/aston-martin-logo.png';
-    } else if (lower.contains('alpine')) {
-      return 'https://media.formula1.com/content/dam/fom-website/teams/2024/alpine-logo.png';
-    } else if (lower.contains('williams')) {
-      return 'https://media.formula1.com/content/dam/fom-website/teams/2024/williams-logo.png';
-    } else if (lower.contains('haas')) {
-      return 'https://media.formula1.com/content/dam/fom-website/teams/2024/haas-f1-team-logo.png';
-    } else if (lower.contains('audi') || lower.contains('sauber') || lower.contains('kick')) {
-      return 'https://media.formula1.com/content/dam/fom-website/teams/2024/kick-sauber-logo.png';
-    } else if (lower.contains('rb') || lower.contains('cash app') || lower.contains('alphatauri')) {
-      return 'https://media.formula1.com/content/dam/fom-website/teams/2024/rb-logo.png';
+  Future<List<_TeamDriver>?> _drivers(List<RaceEntry> races) async {
+    final info = await _quiet(_stats.lastRaceDrivers()) ?? {};
+    final by = <String, List<RaceEntry>>{};
+    for (final r in races) {
+      (by[r.driverId] ??= []).add(r);
     }
-    return 'https://media.formula1.com/content/dam/fom-website/teams/2024/f1-logo.png';
+    return [
+      for (final l in by.values)
+        _TeamDriver(l.last, l.fold(0, (a, r) => a + r.points), l.length,
+            info[l.last.number]),
+    ]..sort((a, b) => b.races.compareTo(a.races));
   }
 
-  String _getCarModelName(String name) {
-    final lower = name.toLowerCase();
-    if (lower.contains('mercedes')) return 'Mercedes-AMG F1 W16';
-    if (lower.contains('ferrari')) return 'Ferrari SF-25';
-    if (lower.contains('mclaren')) return 'McLaren MCL39';
-    if (lower.contains('red bull')) return 'Red Bull Racing RB21';
-    if (lower.contains('aston')) return 'Aston Martin AMR25';
-    if (lower.contains('alpine')) return 'Alpine A525';
-    if (lower.contains('williams')) return 'Williams FW47';
-    if (lower.contains('haas')) return 'Haas VF-25';
-    if (lower.contains('audi') || lower.contains('sauber')) return 'Audi R26';
-    if (lower.contains('rb') || lower.contains('cash app')) return 'VCARB 02';
-    if (lower.contains('cadillac')) return 'Cadillac F1-01';
-    return 'F1 2026 Hibrit';
-  }
-
-  String _getTeamCarImageUrl(String name) {
-    final lower = name.toLowerCase();
-    if (lower.contains('mercedes')) {
-      return 'https://media.formula1.com/d_team_car_fallback_image.png/content/dam/fom-website/teams/2024/mercedes.png';
-    } else if (lower.contains('red bull')) {
-      return 'https://media.formula1.com/d_team_car_fallback_image.png/content/dam/fom-website/teams/2024/red-bull-racing.png';
-    } else if (lower.contains('mclaren')) {
-      return 'https://media.formula1.com/d_team_car_fallback_image.png/content/dam/fom-website/teams/2024/mclaren.png';
-    } else if (lower.contains('ferrari')) {
-      return 'https://media.formula1.com/d_team_car_fallback_image.png/content/dam/fom-website/teams/2024/ferrari.png';
-    } else if (lower.contains('aston')) {
-      return 'https://media.formula1.com/d_team_car_fallback_image.png/content/dam/fom-website/teams/2024/aston-martin.png';
-    } else if (lower.contains('alpine')) {
-      return 'https://media.formula1.com/d_team_car_fallback_image.png/content/dam/fom-website/teams/2024/alpine.png';
-    } else if (lower.contains('williams')) {
-      return 'https://media.formula1.com/d_team_car_fallback_image.png/content/dam/fom-website/teams/2024/williams.png';
-    } else if (lower.contains('haas')) {
-      return 'https://media.formula1.com/d_team_car_fallback_image.png/content/dam/fom-website/teams/2024/haas-f1-team.png';
-    } else if (lower.contains('rb') || lower.contains('cash app')) {
-      return 'https://media.formula1.com/d_team_car_fallback_image.png/content/dam/fom-website/teams/2024/rb.png';
+  Future<List<(String, String)>?> _summary(List<RaceEntry> races) async {
+    final s = SeasonSummary.of(races);
+    final byRound = <int, int>{};
+    for (final r in races) {
+      if (!r.out && r.position! <= 2) {
+        byRound[r.round] = (byRound[r.round] ?? 0) + 1;
+      }
     }
-    return 'https://media.formula1.com/d_team_car_fallback_image.png/content/dam/fom-website/teams/2024/kick-sauber.png';
-  }
-
-  Map<String, String> _getTeamProfile(String name) {
-    final lower = name.toLowerCase();
-    if (lower.contains('mercedes')) {
-      return {
-        'Üs (Merkez)': 'Brackley, Birleşik Krallık',
-        'Takım Patronu': 'Toto Wolff',
-        'Teknik Lider': 'James Allison',
-        'Güç Ünitesi': 'Mercedes-AMG M15 E Performance',
-        'Pilot 1': 'George Russell (#63)',
-        'Pilot 2': 'Andrea Kimi Antonelli (#12)',
-        'İlk Katılım': '1954 (Fransa GP)',
-      };
-    } else if (lower.contains('ferrari')) {
-      return {
-        'Üs (Merkez)': 'Maranello, İtalya',
-        'Takım Patronu': 'Frédéric Vasseur',
-        'Teknik Lider': 'Loïc Serra',
-        'Güç Ünitesi': 'Ferrari 066/12',
-        'Pilot 1': 'Charles Leclerc (#16)',
-        'Pilot 2': 'Lewis Hamilton (#44)',
-        'İlk Katılım': '1950 (Monako GP)',
-      };
-    } else if (lower.contains('mclaren')) {
-      return {
-        'Üs (Merkez)': 'Woking, Birleşik Krallık',
-        'Takım Patronu': 'Andrea Stella',
-        'Teknik Lider': 'Rob Marshall',
-        'Güç Ünitesi': 'Mercedes-AMG M15 E Performance',
-        'Pilot 1': 'Lando Norris (#4)',
-        'Pilot 2': 'Oscar Piastri (#81)',
-        'İlk Katılım': '1966 (Monako GP)',
-      };
-    } else if (lower.contains('red bull')) {
-      return {
-        'Üs (Merkez)': 'Milton Keynes, Birleşik Krallık',
-        'Takım Patronu': 'Christian Horner',
-        'Teknik Lider': 'Pierre Waché',
-        'Güç Ünitesi': 'Honda RBPTH002',
-        'Pilot 1': 'Max Verstappen (#1)',
-        'Pilot 2': 'Isack Hadjar (#6)',
-        'İlk Katılım': '2005 (Avustralya GP)',
-      };
-    }
-    return {
-      'Üs (Merkez)': 'Avrupa F1 Operasyon Merkezi',
-      'Takım Patronu': 'Takım Yönetimi',
-      'Teknik Lider': 'Teknik Departman',
-      'Güç Ünitesi': '1.6L V6 Turbo Hibrit',
-      'Pilot 1': '1. Sürücü',
-      'Pilot 2': '2. Sürücü',
-      'İlk Katılım': 'FIA Formula 1 Şampiyonası',
-    };
+    // Pilot takım değiştirmiş olabilir; pit verisi asıl ikiliden alınır.
+    final last = races.where((r) => r.round == races.last.round);
+    final pit = await _quiet(_stats.pits([for (final r in last) r.number]));
+    return [
+      ('${s.podiums}', 'Podyum'),
+      ('${byRound.values.where((n) => n == 2).length}', 'Duble\n(1-2 bitiş)'),
+      ('${s.outs}', 'Yarış dışı'),
+      if (pit != null) ...[
+        ('${decimalTr(pit.best)} sn', 'En hızlı pit'),
+        ('${decimalTr(pit.typical)} sn', 'Tipik pit'),
+        ('${s.fastestLaps}', 'En hızlı tur'),
+      ],
+    ];
   }
 
   @override
   Widget build(BuildContext context) {
-    final teamColor = _getTeamColor(constructor.name);
-    final carModelName = _getCarModelName(constructor.name);
-    final carImageUrl = _getTeamCarImageUrl(constructor.name);
-    final profile = _getTeamProfile(constructor.name);
-    final teamLogoUrl = _getTeamLogoUrl(constructor.name);
+    final c = widget.constructor;
+    final team = _team;
+    final color = legibleColor(context, team?.color ?? accentOf(context));
 
     return CupertinoPageScaffold(
       navigationBar: CupertinoNavigationBar(
-        middle: Text(constructor.name),
+        middle: Text(c.name),
         previousPageTitle: 'Sıralamalar',
       ),
       child: SafeArea(
-        child: ListView(
-          physics: const BouncingScrollPhysics(),
-          children: [
-            const SizedBox(height: 16),
-
-            // 1. Üst Takım Kimlik Kartı
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20.0),
-              child: Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: CupertinoColors.secondarySystemGroupedBackground.resolveFrom(context),
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(
-                    color: teamColor.withValues(alpha: 0.4),
-                    width: 1.2,
+        bottom: false,
+        child: FutureBuilder<_TeamSeason>(
+          future: _season,
+          builder: (context, snap) {
+            final s = snap.data;
+            return ListView(
+              physics: const BouncingScrollPhysics(),
+              padding: const EdgeInsets.only(top: 12, bottom: 48),
+              children: [
+                _Header(name: c.name, team: team, color: color),
+                StandingMetrics(
+                    position: c.position, points: c.points, wins: c.wins),
+                if (snap.hasError)
+                  SeasonError(onRetry: () => setState(() => _season = _load()))
+                else if (s == null)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 40),
+                    child: CupertinoActivityIndicator(radius: 14),
+                  )
+                else ...[
+                  SeasonSection(
+                    title: 'Pilotlar',
+                    footer: 'Bu takımla yarışlardan toplanan puanlar; sprintler '
+                        'dahil değildir.',
+                    future: s.drivers,
+                    loadingHeight: 128,
+                    builder: (_, list) => _Drivers(list, color),
                   ),
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 64,
-                      height: 64,
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: CupertinoColors.white,
-                        shape: BoxShape.circle,
-                      ),
-                      child: Image.network(
-                        teamLogoUrl,
-                        fit: BoxFit.contain,
-                        errorBuilder: (_, _, _) => Icon(
-                          CupertinoIcons.flag_fill,
-                          color: teamColor,
-                          size: 28,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            constructor.name,
-                            style: const TextStyle(
-                              fontSize: 20,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: -0.4,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            profile['Üs (Merkez)'] ?? 'F1 Takımı',
-                            style: const TextStyle(
-                              fontSize: 13,
-                              color: CupertinoColors.secondaryLabel,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-
-            const SizedBox(height: 16),
-
-            // 2. Şampiyona Metrik Kartları
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16.0),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: _buildMetricCard(
-                      context: context,
-                      title: 'ŞAMPİYONA',
-                      value: '${constructor.position}. Sıra',
-                      color: constructor.position == '1' ? const Color(0xFFE10600) : CupertinoColors.label,
-                    ),
+                  SeasonSection(
+                    title: 'Yarış Yarış',
+                    future: Future.value(s.races),
+                    builder: (_, races) => RaceStrip(races: races, color: color),
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: _buildMetricCard(
-                      context: context,
-                      title: 'TOPLAM PUAN',
-                      value: '${constructor.points} PTS',
-                      color: CupertinoColors.label,
-                    ),
+                  SeasonSection(
+                    title: 'Sezon Özeti',
+                    future: s.summary,
+                    loadingHeight: 134,
+                    builder: (_, stats) => StatGrid(stats),
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: _buildMetricCard(
-                      context: context,
-                      title: 'GALİBİYET',
-                      value: constructor.wins,
-                      color: CupertinoColors.label,
-                    ),
+                  SeasonSection(
+                    title: 'Puan Gelişimi',
+                    future: s.points,
+                    loadingHeight: 196,
+                    builder: (_, p) => PointsChart(
+                        data: p, color: color, name: team!.openF1Name),
+                  ),
+                  SeasonSection(
+                    title: 'Takım İçi Mücadele',
+                    footer: 'Birlikte yarıştıkları hafta sonları. "Yarış" '
+                        'yalnızca ikisinin de bitirdiği yarışları sayar.',
+                    future: s.duel,
+                    loadingHeight: 180,
+                    builder: (_, duel) => DuelCard(duel: duel, color: color),
                   ),
                 ],
-              ),
-            ),
-
-            const SizedBox(height: 16),
-
-            // 3. Tıklanabilir Yarış Otomobili Kartı (Telemetriye Geçiş)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16.0),
-              child: CupertinoButton(
-                padding: EdgeInsets.zero,
-                onPressed: () {
-                  Navigator.of(context).push(
-                    CupertinoPageRoute(
-                      builder: (context) => CarDetailView(
-                        carModel: carModelName,
-                        teamName: constructor.name,
-                        teamColor: teamColor,
-                        driverNumber: '1',
-                        carImageUrl: carImageUrl,
-                      ),
-                    ),
-                  );
-                },
-                child: Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: CupertinoColors.secondarySystemGroupedBackground.resolveFrom(context),
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                      color: teamColor.withValues(alpha: 0.35),
-                      width: 1.2,
-                    ),
+                if (team != null) ...[
+                  TeamCarCard(
+                    team: team,
+                    teamName: c.name,
+                    color: color,
+                    driverNumber: s?.races.last.number,
                   ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                const Text(
-                                  'YARIŞ OTOMOBİLİ',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.bold,
-                                    color: CupertinoColors.secondaryLabel,
-                                    letterSpacing: 0.5,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  carModelName,
-                                  style: TextStyle(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w800,
-                                    color: CupertinoColors.label.resolveFrom(context),
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ],
-                            ),
-                          ),
-                          Row(
-                            children: [
-                              Text(
-                                'Telemetri',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                  color: teamColor,
-                                ),
-                              ),
-                              const SizedBox(width: 4),
-                              Icon(
-                                CupertinoIcons.chevron_forward,
-                                size: 14,
-                                color: teamColor,
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      Center(
-                        child: Image.network(
-                          carImageUrl,
-                          height: 95,
-                          fit: BoxFit.contain,
-                          errorBuilder: (_, _, _) => const Icon(
-                            CupertinoIcons.car_detailed,
-                            size: 48,
-                            color: CupertinoColors.systemGrey3,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-
-            const SizedBox(height: 16),
-
-            // 4. Takım ve Organizasyon Bilgileri Listesi
-            CupertinoListSection.insetGrouped(
-              header: const Text(
-                'TAKIM & YÖNETİM BİLGİLERİ',
-                style: TextStyle(letterSpacing: 0.3),
-              ),
-              children: profile.entries.map((e) {
-                return CupertinoListTile(
-                  title: Text(
-                    e.key,
-                    style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 14),
-                  ),
-                  trailing: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 190),
-                    child: Text(
-                      e.value,
-                      textAlign: TextAlign.right,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w600,
-                        fontSize: 13,
-                        color: CupertinoColors.secondaryLabel,
-                      ),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                );
-              }).toList(),
-            ),
-            const SizedBox(height: 30),
-          ],
+                  InfoCard(title: 'Takım', rows: [
+                    ('Merkez', team.base),
+                    team.boss,
+                    team.technical,
+                    ('Güç ünitesi', team.powerUnit),
+                    ('İlk yarış', team.firstEntry),
+                    ('Takımlar şampiyonluğu', '${team.constructorTitles}'),
+                    ('Pilotlar şampiyonluğu', '${team.driverTitles}'),
+                  ]),
+                ],
+              ],
+            );
+          },
         ),
       ),
     );
   }
+}
 
-  Widget _buildMetricCard({
-    required BuildContext context,
-    required String title,
-    required String value,
-    required Color color,
-  }) {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 10),
-      decoration: BoxDecoration(
-        color: CupertinoColors.secondarySystemGroupedBackground.resolveFrom(context),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: CupertinoColors.systemGrey5.resolveFrom(context),
-          width: 0.8,
-        ),
-      ),
-      child: Column(
-        children: [
-          Text(
-            title,
-            style: const TextStyle(
-              fontSize: 10,
-              fontWeight: FontWeight.w700,
-              color: CupertinoColors.secondaryLabel,
-              letterSpacing: 0.4,
+class _Header extends StatelessWidget {
+  final String name;
+  final TeamProfile? team;
+  final Color color;
+  const _Header({required this.name, required this.team, required this.color});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        margin: const EdgeInsets.symmetric(horizontal: 16),
+        padding: const EdgeInsets.all(16),
+        decoration: cardDecoration(context),
+        child: Row(
+          children: [
+            Container(
+              width: 68,
+              height: 68,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: CupertinoColors.white,
+                shape: BoxShape.circle,
+                border: Border.all(color: color, width: 2.5),
+              ),
+              child: AppImage(
+                team?.logo ?? '',
+                fit: BoxFit.contain,
+                errorBuilder: (_, _, _) =>
+                    Icon(CupertinoIcons.flag_fill, color: color, size: 28),
+              ),
             ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            value,
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w800,
-              color: color,
-              letterSpacing: -0.3,
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(name,
+                      style: const TextStyle(
+                          fontSize: 21,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -0.5)),
+                  if (team != null) ...[
+                    const SizedBox(height: 3),
+                    Text(team!.base,
+                        style: TextStyle(
+                            fontSize: 14,
+                            color: CupertinoColors.secondaryLabel
+                                .resolveFrom(context))),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+}
+
+class _Drivers extends StatelessWidget {
+  final List<_TeamDriver> drivers;
+  final Color color;
+  const _Drivers(this.drivers, this.color);
+
+  @override
+  Widget build(BuildContext context) {
+    final secondary = CupertinoColors.secondaryLabel.resolveFrom(context);
+    return Column(
+      children: [
+        for (var i = 0; i < drivers.length; i++) ...[
+          if (i > 0)
+            Container(
+                height: 0.5,
+                margin: const EdgeInsets.only(left: 70),
+                color: CupertinoColors.separator.resolveFrom(context)),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            child: Row(
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: color.withValues(alpha: 0.18)),
+                  clipBehavior: Clip.antiAlias,
+                  child: (drivers[i].info?.headshot ?? '').isEmpty
+                      ? Icon(CupertinoIcons.person_fill, color: color, size: 24)
+                      : AppImage(drivers[i].info!.headshot, fit: BoxFit.cover),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(drivers[i].last.driverName,
+                          style: const TextStyle(
+                              fontSize: 16, fontWeight: FontWeight.w600)),
+                      Text(
+                          '#${drivers[i].last.number} · ${drivers[i].races} yarış',
+                          style: TextStyle(fontSize: 13, color: secondary)),
+                    ],
+                  ),
+                ),
+                Text('${pointsTr(drivers[i].points)} puan',
+                    style: const TextStyle(
+                        fontSize: 15, fontWeight: FontWeight.w600)),
+              ],
             ),
           ),
         ],
-      ),
+      ],
     );
   }
 }

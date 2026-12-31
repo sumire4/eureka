@@ -7,6 +7,9 @@ import 'dart:async';
 
 import 'package:flutter/cupertino.dart';
 
+import '../../core/theme/accent.dart';
+import '../../services/ai_settings.dart';
+import '../../widgets/app_image.dart';
 import 'race_analysis_data.dart';
 
 // ───────────────────────── Stil yardımcıları ─────────────────────────
@@ -38,8 +41,6 @@ Color _sec(BuildContext c) => CupertinoColors.secondaryLabel.resolveFrom(c);
 Color _sep(BuildContext c) => CupertinoColors.separator.resolveFrom(c);
 Color _fill(BuildContext c) => CupertinoColors.tertiarySystemFill.resolveFrom(c);
 
-const _kRed = Color(0xFFE10600);
-
 // ───────────────────────── Sayfa ─────────────────────────
 
 class RaceAnalysisPage extends StatefulWidget {
@@ -70,7 +71,7 @@ class _RaceAnalysisPageState extends State<RaceAnalysisPage> {
         const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
         slivers: [
           const CupertinoSliverNavigationBar(
-            largeTitle: Text('Eureka AI'),
+            largeTitle: Text('Eureka YZ'),
             automaticallyImplyLeading: false,
             border: null,
           ),
@@ -87,14 +88,22 @@ class _RaceAnalysisPageState extends State<RaceAnalysisPage> {
                   loadingHeight: 260,
                   builder: (_, d) => _PredictionCard(d),
                 ),
-                _Async<Commentary>(
-                  title: 'Yapay Zeka Yorumu',
-                  subtitle: 'Gemini',
-                  future: _c.commentary,
-                  loadingHeight: 200,
-                  empty:
-                  'Yorum üretilemedi. .env içindeki GEMINI_API_KEY ve internet bağlantısını kontrol et.',
-                  builder: (_, d) => _CommentaryCard(d),
+                // Gemini kapalıyken yalnızca bu bölüm gizlenir; istatistiksel
+                // model ve OpenF1 verileri her zaman görünür.
+                ListenableBuilder(
+                  listenable: AiSettings.instance,
+                  builder: (_, _) => !AiSettings.instance.active
+                      ? const SizedBox.shrink()
+                      : _Async<Commentary>(
+                          title: 'Yapay Zeka Yorumu',
+                          subtitle: 'Gemini',
+                          future:
+                              _c.commentaryFor(AiSettings.instance.apiKey),
+                          loadingHeight: 200,
+                          empty:
+                              'Yorum üretilemedi. İnternet bağlantını ve Ayarlar\'daki Gemini anahtarını kontrol et.',
+                          builder: (_, d) => _CommentaryCard(d),
+                        ),
                 ),
                 _Async<List<SessionInfo>>(
                   title: 'Hafta Sonu Programı',
@@ -228,7 +237,7 @@ class _Async<T> extends StatelessWidget {
             future: future,
             builder: (ctx, snap) {
               Widget child;
-              if (snap.connectionState != ConnectionState.done) {
+              if (snap.connectionState != ConnectionState.done && snap.data == null) {
                 child = _Card(
                   key: const ValueKey('loading'),
                   child: SizedBox(
@@ -336,44 +345,13 @@ class _Avatar extends StatelessWidget {
       child: ClipOval(
         child: d.headshot.isEmpty
             ? initials
-            : Image.network(
+            : AppImage(
           d.headshot,
           fit: BoxFit.cover,
           alignment: Alignment.topCenter,
           errorBuilder: (_, _, _) => initials,
         ),
       ),
-    );
-  }
-}
-
-class _Pill extends StatelessWidget {
-  const _Pill(this.text, {this.icon});
-  final String text;
-  final IconData? icon;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-      decoration: BoxDecoration(
-        color: const Color(0x26FFFFFF),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0x33FFFFFF), width: 0.5),
-      ),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        if (icon != null) ...[
-          Icon(icon, size: 12, color: CupertinoColors.white),
-          const SizedBox(width: 5),
-        ],
-        Text(text,
-            style: const TextStyle(
-                color: CupertinoColors.white,
-                fontSize: 11.5,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 0.6,
-                decoration: TextDecoration.none)),
-      ]),
     );
   }
 }
@@ -406,7 +384,7 @@ class _Hero extends StatelessWidget {
     return FutureBuilder<Calendar?>(
       future: c.calendar,
       builder: (ctx, snap) {
-        if (snap.connectionState != ConnectionState.done) {
+        if (snap.connectionState != ConnectionState.done && snap.data == null) {
           return _Card(
             child: const SizedBox(
               height: 300,
@@ -497,176 +475,98 @@ class _HeroCardState extends State<_HeroCard> {
     final s = diff.inSeconds % 60;
     final live = widget.sessions.isNotEmpty && t.live;
 
-    return Container(
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(30),
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF0E0E16), Color(0xFF2B0A16), Color(0xFFB3001B)],
-          stops: [0.0, 0.55, 1.0],
-        ),
-        boxShadow: const [
-          BoxShadow(color: Color(0x40B3001B), blurRadius: 28, offset: Offset(0, 14)),
-        ],
-      ),
-      child: Stack(
+    final isDark = CupertinoTheme.brightnessOf(context) == Brightness.dark;
+    final started = DateTime.now().toUtc().isAfter(m.start);
+    final noMap = Icon(CupertinoIcons.map, color: _sep(context), size: 40);
+
+    return _Card(
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Positioned(
-            right: -70,
-            top: -70,
-            child: Container(
-              width: 220,
-              height: 220,
-              decoration: const BoxDecoration(
-                shape: BoxShape.circle,
-                color: Color(0x1FFFFFFF),
+          Row(children: [
+            Expanded(
+              child: Text(started ? 'Bu hafta sonu' : 'Sıradaki yarış',
+                  style: _t(context, 13,
+                      w: FontWeight.w600, color: accentOf(context))),
+            ),
+            Text(_range(),
+                style: _t(context, 13,
+                    w: FontWeight.w500, color: _sec(context))),
+          ]),
+          const SizedBox(height: 6),
+          Text(m.name,
+              style: _t(context, 26, w: FontWeight.w700, h: 1.12, ls: -0.6)),
+          const SizedBox(height: 3),
+          Text('${flagEmoji(m.countryCode)}  ${m.circuit}, ${m.country}',
+              style: _t(context, 14, color: _sec(context))),
+          const SizedBox(height: 14),
+          SizedBox(
+            height: 150,
+            width: double.infinity,
+            child: m.circuitImage.isEmpty
+                ? noMap
+                : ColorFiltered(
+                    // Harita siyah çizgili; koyu modda tersine çevrilir.
+                    colorFilter: ColorFilter.matrix(isDark
+                        ? const [-1, 0, 0, 0, 255, 0, -1, 0, 0, 255, 0, 0, -1, 0, 255, 0, 0, 0, 1, 0]
+                        : const [1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0]),
+                    child: AppImage(m.circuitImage,
+                        fit: BoxFit.contain, errorBuilder: (_, _, _) => noMap),
+                  ),
+          ),
+          const SizedBox(height: 14),
+          Container(height: 0.5, color: _sep(context)),
+          const SizedBox(height: 12),
+          Row(children: [
+            if (live)
+              Container(
+                width: 8,
+                height: 8,
+                margin: const EdgeInsets.only(right: 7),
+                decoration: const BoxDecoration(
+                    shape: BoxShape.circle, color: Color(0xFF30D158)),
+              ),
+            Expanded(
+              child: Text(
+                live
+                    ? '${t.label} sürüyor, bitmesine'
+                    : '${t.label} başlamasına',
+                style: _t(context, 13, color: _sec(context)),
               ),
             ),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    _Pill(DateTime.now().toUtc().isAfter(m.start)
-                        ? 'BU HAFTA SONU'
-                        : 'SIRADAKİ GP',
-                        icon: CupertinoIcons.sparkles),
-                    _Pill('${flagEmoji(m.countryCode)}  ${_range()}'),
-                  ],
-                ),
-                const SizedBox(height: 18),
-                Text(m.name,
-                    style: const TextStyle(
-                        color: CupertinoColors.white,
-                        fontSize: 30,
-                        fontWeight: FontWeight.w800,
-                        height: 1.08,
-                        letterSpacing: -0.6,
-                        decoration: TextDecoration.none)),
-                const SizedBox(height: 8),
-                Row(children: [
-                  const Icon(CupertinoIcons.location_solid,
-                      size: 13, color: Color(0xB3FFFFFF)),
-                  const SizedBox(width: 5),
-                  Expanded(
-                    child: Text(
-                      '${m.circuit} · ${m.country}',
-                      style: const TextStyle(
-                          color: Color(0xB3FFFFFF),
-                          fontSize: 14,
-                          fontWeight: FontWeight.w500,
-                          decoration: TextDecoration.none),
-                    ),
-                  ),
-                ]),
-                const SizedBox(height: 16),
-                Container(
-                  height: 168,
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: const Color(0xF2FFFFFF),
-                    borderRadius: BorderRadius.circular(22),
-                  ),
-                  child: m.circuitImage.isEmpty
-                      ? const Icon(CupertinoIcons.flag_fill,
-                      color: Color(0xFFBDBDC2), size: 40)
-                      : Image.network(
-                    m.circuitImage,
-                    fit: BoxFit.contain,
-                    loadingBuilder: (_, child, p) => p == null
-                        ? child
-                        : const Center(child: CupertinoActivityIndicator()),
-                    errorBuilder: (_, _, _) => const Icon(
-                        CupertinoIcons.flag_fill,
-                        color: Color(0xFFBDBDC2),
-                        size: 40),
-                  ),
-                ),
-                const SizedBox(height: 18),
-                Row(children: [
-                  if (live)
-                    Container(
-                      width: 8,
-                      height: 8,
-                      margin: const EdgeInsets.only(right: 8),
-                      decoration: const BoxDecoration(
-                          shape: BoxShape.circle, color: Color(0xFF30D158)),
-                    ),
-                  Expanded(
-                    child: Text(
-                      live
-                          ? 'CANLI · ${t.label} · bitmesine kalan'
-                          : '${t.label} · başlamasına kalan',
-                      style: const TextStyle(
-                          color: Color(0xCCFFFFFF),
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: 0.2,
-                          decoration: TextDecoration.none),
-                    ),
-                  ),
-                ]),
-                const SizedBox(height: 10),
-                Row(children: [
-                  _CountBox(d, 'GÜN'),
-                  const SizedBox(width: 8),
-                  _CountBox(h, 'SAAT'),
-                  const SizedBox(width: 8),
-                  _CountBox(mi, 'DK'),
-                  const SizedBox(width: 8),
-                  _CountBox(s, 'SN'),
-                ]),
-              ],
-            ),
-          ),
+          ]),
+          const SizedBox(height: 6),
+          Row(children: [
+            _CountUnit(d, 'gün'),
+            _CountUnit(h, 'saat'),
+            _CountUnit(mi, 'dakika'),
+            _CountUnit(s, 'saniye'),
+          ]),
         ],
       ),
     );
   }
 }
 
-class _CountBox extends StatelessWidget {
-  const _CountBox(this.value, this.label);
+class _CountUnit extends StatelessWidget {
+  const _CountUnit(this.value, this.label);
   final int value;
   final String label;
 
   @override
-  Widget build(BuildContext context) {
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 10),
-        decoration: BoxDecoration(
-          color: const Color(0x1FFFFFFF),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: const Color(0x26FFFFFF), width: 0.5),
+  Widget build(BuildContext context) => Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(value.toString().padLeft(2, '0'),
+                style: _t(context, 28, w: FontWeight.w600, ls: -0.5).copyWith(
+                    fontFeatures: const [FontFeature.tabularFigures()])),
+            Text(label,
+                maxLines: 1, style: _t(context, 12, color: _sec(context))),
+          ],
         ),
-        child: Column(children: [
-          Text(value.toString().padLeft(2, '0'),
-              style: const TextStyle(
-                  color: CupertinoColors.white,
-                  fontSize: 26,
-                  fontWeight: FontWeight.w700,
-                  fontFeatures: [FontFeature.tabularFigures()],
-                  decoration: TextDecoration.none)),
-          const SizedBox(height: 2),
-          Text(label,
-              style: const TextStyle(
-                  color: Color(0x99FFFFFF),
-                  fontSize: 10,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 1,
-                  decoration: TextDecoration.none)),
-        ]),
-      ),
-    );
-  }
+      );
 }
 
 // ───────────────────────── Tahmin ─────────────────────────
@@ -690,7 +590,7 @@ class _PredictionCard extends StatelessWidget {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('EN YÜKSEK SKOR',
                     style: _t(context, 11,
-                        w: FontWeight.w700, color: _kRed, ls: 0.8)),
+                        w: FontWeight.w700, color: accentOf(context), ls: 0.8)),
                 const SizedBox(height: 3),
                 Text(lead.driver.name,
                     maxLines: 1,
@@ -871,10 +771,10 @@ class _SessionRow extends StatelessWidget {
     final done = s.end.isBefore(now);
     final live = !s.start.isAfter(now) && !done;
     final isRace = s.name == 'Race';
-    final accent = isRace ? _kRed : CupertinoColors.label.resolveFrom(context);
+    final accent = isRace ? accentOf(context) : CupertinoColors.label.resolveFrom(context);
 
     return Container(
-      color: isRace ? _kRed.withValues(alpha: 0.06) : null,
+      color: isRace ? accentOf(context).withValues(alpha: 0.06) : null,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       child: Row(children: [
         SizedBox(
@@ -882,7 +782,7 @@ class _SessionRow extends StatelessWidget {
           child: Column(children: [
             Text(_days[st.weekday - 1].toUpperCase(),
                 style: _t(context, 10.5,
-                    w: FontWeight.w700, color: isRace ? _kRed : _sec(context), ls: 0.6)),
+                    w: FontWeight.w700, color: isRace ? accentOf(context) : _sec(context), ls: 0.6)),
             Text('${st.day}',
                 style: _t(context, 22, w: FontWeight.w700, color: accent)),
           ]),
@@ -903,7 +803,7 @@ class _SessionRow extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
             decoration: BoxDecoration(
-              color: _kRed,
+              color: accentOf(context),
               borderRadius: BorderRadius.circular(10),
             ),
             child: const Text('CANLI',
@@ -919,7 +819,7 @@ class _SessionRow extends StatelessWidget {
               color: CupertinoColors.systemGreen, size: 22)
         else
           Icon(isRace ? CupertinoIcons.flag_fill : CupertinoIcons.clock,
-              color: isRace ? _kRed : _sec(context), size: 20),
+              color: isRace ? accentOf(context) : _sec(context), size: 20),
       ]),
     );
   }
@@ -1506,7 +1406,7 @@ class _StandingsCard extends StatelessWidget {
                 width: 24,
                 child: Text('${rows[i].position}',
                     style: _t(context, 16, w: FontWeight.w800,
-                        color: i == 0 ? _kRed : _sec(context))),
+                        color: i == 0 ? accentOf(context) : _sec(context))),
               ),
               _Avatar(driverOf(s.drivers, rows[i].driver), size: 34),
               const SizedBox(width: 10),
@@ -1656,7 +1556,7 @@ class _Footer extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(top: 28),
       child: Text(
-        'Veriler OpenF1 üzerinden alınır, yorumlar Gemini tarafından yalnızca bu verilere dayanarak üretilir. Tahminler istatistikseldir ve kesin sonuç garantisi vermez.',
+        'Veriler OpenF1 üzerinden alınır. Tahminler istatistikseldir ve kesin sonuç garantisi vermez.',
         textAlign: TextAlign.center,
         style: _t(context, 11.5, color: _sec(context), h: 1.4),
       ),

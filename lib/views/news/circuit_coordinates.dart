@@ -13,9 +13,13 @@ class CircuitCoordinates {
     (['montreal', 'canada'], 45.5000, -73.5228),
     (['spielberg', 'red bull ring', 'austria'], 47.2197, 14.7647),
     (['silverstone', 'british', 'united kingdom'], 52.0786, -1.0169),
-    (['spa', 'belgium'], 50.4372, 5.9714),
+    (['francorchamps', 'belgium', 'belgian'], 50.4372, 5.9714),
     (['hungaroring', 'budapest', 'hungary'], 47.5789, 19.2486),
     (['zandvoort', 'netherlands', 'dutch'], 52.3888, 4.5409),
+    (['madring', 'madrid'], 40.4680, -3.6160),
+    (['algarve', 'portim'], 37.2270, -8.6267),
+    (['istanbul'], 40.9517, 29.4050),
+    (['kuala lumpur', 'sepang'], 2.7608, 101.7382),
     (['monza'], 45.6156, 9.2811),
     (['baku', 'azerbaijan'], 40.3725, 49.8533),
     (['singapore', 'marina bay'], 1.2914, 103.8640),
@@ -28,9 +32,11 @@ class CircuitCoordinates {
   ];
 
   static ({double lat, double lng})? find(String circuitName, String meetingName) {
-    final haystack = '$circuitName $meetingName'.toLowerCase();
-    for (final (keys, lat, lng) in _table) {
-      if (keys.any(haystack.contains)) return (lat: lat, lng: lng);
+    // Önce pist adı: aynı isimli yarış farklı bir pistte koşulabiliyor.
+    for (final text in [circuitName.toLowerCase(), meetingName.toLowerCase()]) {
+      for (final (keys, lat, lng) in _table) {
+        if (keys.any(text.contains)) return (lat: lat, lng: lng);
+      }
     }
     return null;
   }

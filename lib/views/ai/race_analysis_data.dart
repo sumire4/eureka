@@ -9,9 +9,9 @@ import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:ui' show Color;
 
-import 'package:flutter/foundation.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:http/http.dart' as http;
+
+import '../../services/gemini_service.dart';
 
 typedef Json = Map<String, dynamic>;
 
@@ -96,6 +96,7 @@ class Meeting {
   final int key, year, circuitKey;
   final String name, location, country, countryCode, circuit, circuitImage;
   final DateTime start, end;
+  final bool cancelled;
 
   const Meeting({
     required this.key,
@@ -109,6 +110,7 @@ class Meeting {
     required this.circuitImage,
     required this.start,
     required this.end,
+    this.cancelled = false,
   });
 
   factory Meeting.fromJson(Json j) => Meeting(
@@ -123,6 +125,7 @@ class Meeting {
     circuitImage: _str(j['circuit_image']),
     start: _date(j['date_start']),
     end: _date(j['date_end']),
+    cancelled: j['is_cancelled'] == true,
   );
 }
 
@@ -389,60 +392,65 @@ class OpenF1 {
     return completer.future;
   }
 
-  Future<List<Json>> get(String endpoint, Map<String, String> query) async {
+  /// [query] değeri metin veya metin listesidir (`driver_number=1&driver_number=81`).
+  Future<List<Json>> get(String endpoint, Map<String, dynamic> query) async {
     final uri = Uri.parse('$_base/$endpoint').replace(queryParameters: query);
     final key = uri.toString();
-    final hit = _cache[key];
-    if (hit != null &&
-        DateTime.now().difference(hit.at) < const Duration(minutes: 10)) {
-      return hit.data;
+    List<Json>? cached() {
+      final hit = _cache[key];
+      return hit != null &&
+              DateTime.now().difference(hit.at) < const Duration(minutes: 10)
+          ? hit.data
+          : null;
     }
 
-    final data = await _queue<List<Json>>(() async {
-      for (var attempt = 0; attempt < 3; attempt++) {
+    final hit = cached();
+    if (hit != null) return hit;
+
+    return _queue<List<Json>>(() async {
+      // Sırada beklerken aynı istek tamamlanmış olabilir.
+      final ready = cached();
+      if (ready != null) return ready;
+      List<Json> store(List<Json> rows) {
+        _cache[key] = _CacheEntry(rows, DateTime.now());
+        return rows;
+      }
+
+      for (var attempt = 0; attempt < 4; attempt++) {
         final http.Response res;
         try {
           res = await http.get(uri).timeout(const Duration(seconds: 40));
         } on TimeoutException {
-          if (attempt == 2) rethrow;
+          if (attempt >= 2) rethrow;
           continue;
         }
         if (res.statusCode == 200) {
           final decoded = json.decode(utf8.decode(res.bodyBytes));
           if (decoded is List) {
-            return decoded
+            return store(decoded
                 .whereType<Map>()
                 .map((e) => Json.from(e))
-                .toList();
+                .toList());
           }
           return <Json>[];
         }
-        if (res.statusCode == 404) return <Json>[]; // sonuç yok
+        if (res.statusCode == 404) return store(<Json>[]); // sonuç yok
         if (res.statusCode == 429) {
-          await Future<void>.delayed(Duration(seconds: 1 + attempt));
+          await Future<void>.delayed(Duration(seconds: 2 << attempt));
           continue;
         }
         throw Exception('OpenF1 ${res.statusCode}');
       }
       throw Exception('OpenF1 istek limiti aşıldı');
     });
-
-    _cache[key] = _CacheEntry(data, DateTime.now());
-    return data;
   }
 }
 
 // ───────────────────────── Gemini yorumu ─────────────────────────
 
 class GeminiCommentary {
-  // Model adı zamanla değişebilir; gerekirse burayı güncelle.
-  static const _model = 'gemini-3.5-flash-lite';
-
   static Future<Commentary?> generate(Json context) async {
-    final key = dotenv.env['GEMINI_API_KEY'] ?? '';
-    if (key.isEmpty) return null;
-
-    final prompt = '''
+    final m = await GeminiService.generateJson('''
 Sen Formula 1 teknik analiz uzmanısın. Aşağıda OpenF1'den alınmış GERÇEK veriler ve istatistiksel bir tahmin modelinin çıktısı var.
 Sadece bu verilere dayanarak, Türkçe ve kısa yorum yaz. Verilmeyen sayı, pilot, takım veya olay UYDURMA.
 Her alan en fazla 2 cümle olsun.
@@ -452,54 +460,14 @@ ${json.encode(context)}
 
 Yalnızca şu anahtarlara sahip geçerli bir JSON döndür:
 {"overview": "hafta sonuna genel bakış", "strategy": "lastik ve pit stratejisi beklentisi", "battle": "izlenmesi gereken çekişme", "risk": "sürpriz/risk faktörü"}
-''';
-
-    try {
-      final res = await http
-          .post(
-        Uri.parse(
-            'https://generativelanguage.googleapis.com/v1beta/models/$_model:generateContent'),
-        headers: {
-          'Content-Type': 'application/json',
-          'x-goog-api-key': key,
-        },
-        body: json.encode({
-          'contents': [
-            {
-              'parts': [
-                {'text': prompt}
-              ]
-            }
-          ],
-          'generationConfig': {
-            'temperature': 0.4,
-            'maxOutputTokens': 1000,
-            'responseMimeType': 'application/json',
-            'thinkingConfig': {'thinkingLevel': 'minimal'},
-          },
-        }),
-      )
-          .timeout(const Duration(seconds: 30));
-
-      if (res.statusCode != 200) {
-        debugPrint('Gemini hata: ${res.statusCode} ${res.body}');
-        return null;
-      }
-      final data = json.decode(utf8.decode(res.bodyBytes));
-      var text =
-      _str(data['candidates'][0]['content']['parts'][0]['text']).trim();
-      text = text.replaceAll('```json', '').replaceAll('```', '').trim();
-      final m = json.decode(text) as Map<String, dynamic>;
-      return Commentary(
-        _str(m['overview']),
-        _str(m['strategy']),
-        _str(m['battle']),
-        _str(m['risk']),
-      );
-    } catch (e) {
-      debugPrint('Gemini yorum hatası: $e');
-      return null;
-    }
+''');
+    if (m == null) return null;
+    return Commentary(
+      _str(m['overview']),
+      _str(m['strategy']),
+      _str(m['battle']),
+      _str(m['risk']),
+    );
   }
 }
 
@@ -520,7 +488,18 @@ class RaceAnalysisController {
   late final Future<TrackHistory?> history = _loadHistory();
   late final Future<List<Prediction>?> prediction = _loadPrediction();
   late final Future<FormTable?> formTable = _loadFormTable();
-  late final Future<Commentary?> commentary = _loadCommentary();
+
+  Future<Commentary?>? _commentary;
+  String? _commentaryKey;
+
+  /// Yalnızca Gemini açıkken çağrılır; anahtar değişirse yeniden üretir.
+  Future<Commentary?> commentaryFor(String apiKey) {
+    if (_commentary == null || _commentaryKey != apiKey) {
+      _commentaryKey = apiKey;
+      _commentary = _loadCommentary();
+    }
+    return _commentary!;
+  }
 
   // ── takvim ──
 
@@ -528,7 +507,8 @@ class RaceAnalysisController {
     final rows = await _api.get('meetings', {'year': '$year'});
     return rows
         .map(Meeting.fromJson)
-        .where((m) => !m.name.toLowerCase().contains('testing'))
+        .where((m) =>
+            !m.cancelled && !m.name.toLowerCase().contains('testing'))
         .toList();
   }
 

@@ -1,113 +1,38 @@
-# Eureka — Formula 1 Haber, Canlı Telemetri ve Yarış Analiz Platformu
+# Eureka
 
-![Flutter](https://img.shields.io/badge/Flutter-3.13%2B-02569B?logo=flutter&logoColor=white)
-![Dart](https://img.shields.io/badge/Dart-3.13%2B-0175C2?logo=dart&logoColor=white)
-![Gemini AI](https://img.shields.io/badge/Google%20Gemini-AI%20Powered-8E2DE2?logo=googlegemini&logoColor=white)
-![OpenF1](https://img.shields.io/badge/Telemetry-OpenF1%20API-E10600)
-![Kurum](https://img.shields.io/badge/F%C4%B1rat%20%C3%9Cniversitesi-Bitirme%20Projesi-7B1113)
+A Formula 1 companion app for Android and iOS, built with Flutter. The app's interface is in Turkish.
 
-> **Akademik Proje Bildirimi:**  
-> Bu yazılım projesi, **Fırat Üniversitesi** bünyesinde yürütülen **Lisans Bitirme Projesi** kapsamında tasarlanmış ve geliştirilmiştir. Uygulama; gerçek zamanlı spor telemetrisi, RSS tabanlı içerik agregasyonu, istatistiksel tahminleme algoritmaları ve üretken yapay zeka (*Generative AI*) modellerinin modern mobil yazılım mimarisiyle bütünleştirilmesini amaçlamaktadır.
-
----
-
-## Ekran Görüntüleri
+Eureka brings F1 news, championship standings, season statistics for every driver and team, and a statistical race prediction together in one place. Optional AI summaries are off by default and use your own Gemini API key.
 
 <p align="center">
-  <table>
-    <tr>
-      <td align="center">
-        <img src="screenshots/1_haberler.jpg" width="205" alt="Haberler ve Hava Durumu Ekranı"/><br/>
-        <b>1. Haberler & Akıllı Özet</b><br/>
-        <sub>Anlık hava durumu, yarış geri sayımı, RSS manşetleri ve tek dokunuşla Gemini AI haber özeti</sub>
-      </td>
-      <td align="center">
-        <img src="screenshots/2_siralamalar.png" width="205" alt="Şampiyona Sıralamaları Ekranı"/><br/>
-        <b>2. Şampiyona Sıralamaları</b><br/>
-        <sub>Güncel Pilotlar ve Markalar (Takımlar) Şampiyonası puan durumu</sub>
-      </td>
-      <td align="center">
-        <img src="screenshots/3_takim_detay.png" width="205" alt="Takım ve Araç Telemetri Detayı"/><br/>
-        <b>3. Takım & Araç Telemetrisi</b><br/>
-        <sub>Takım yönetimi, teknik şasi verileri ve canlı OpenF1 sensör telemetrisi</sub>
-      </td>
-      <td align="center">
-        <img src="screenshots/4_eureka_ai.jpg" width="205" alt="Eureka AI Yarış Analizi Ekranı"/><br/>
-        <b>4. Eureka AI Yarış Analizi</b><br/>
-        <sub>Sıradaki GP geri sayımı, istatistiksel kazanma olasılığı modeli ve yapay zeka strateji yorumu</sub>
-      </td>
-    </tr>
-  </table>
+  <img src="screenshots/1_news.jpg" width="19%" alt="News"/>
+  <img src="screenshots/2_standings.jpg" width="19%" alt="Standings"/>
+  <img src="screenshots/3_driver.jpg" width="19%" alt="Driver page"/>
+  <img src="screenshots/4_team.jpg" width="19%" alt="Team page"/>
+  <img src="screenshots/5_race_analysis.jpg" width="19%" alt="Race analysis"/>
 </p>
 
----
+## Privacy and Data Security
 
-## Proje Hakkında
+Eureka has no accounts, ads or analytics, and the developer receives none of your data.
 
-**Eureka**, Formula 1 ve motor sporları takipçileri için belirli tasarım prensipleriyle geliştirilmiş çapraz platformlu (*iOS & Android*) bir mobil uygulamadır. Uygulama; güncel motor sporları haberlerini, canlı şampiyona verilerini, araç sensör telemetrilerini ve **Google Gemini + OpenF1** tabanlı istatistiksel yarış analizlerini tek bir arayüz altında birleştirir.
+**Stored on your device.** Your profile, settings, saved articles and custom feeds stay on the device. If system backup (Google or iCloud) is turned on, they are included in your own backup. You can also export them to a file yourself.
 
+**Gemini API key.** The key is kept in the device's secure storage (Keychain or Keystore) and is never included in backups or exports. No API keys ship with the app.
 
-## Veri Gizliliği ve Uygulama İzinleri Politikası
+**Location (optional).** Used only while the app is open, to find your city for weather and local news and to show your distance to circuits. The city and distances are worked out on the device. Coordinates sent for the weather forecast are rounded to about 1 km. Without permission, the app uses a default city.
 
-**Eureka** uygulaması, kullanıcı mahremiyetini ve veri güvenliğini temel öncelik olarak kabul eder. Uygulama kapsamında talep edilen cihaz izinleri, kullanım amaçları ve veri işleme ilkeleri aşağıda resmi olarak beyan edilmiştir:
+**Services the app connects to.** Like any website you visit, these can see your IP address.
 
-### 1. Kullanılan Cihaz İzinleri ve Amaçları
-
-| İzin Türü | Teknik Tanım (Android / iOS) | Kullanım Amacı ve Kapsamı |
+| Service | Purpose | What is sent |
 | :--- | :--- | :--- |
-| **Konum İzni** | `ACCESS_COARSE_LOCATION`<br/>`ACCESS_FINE_LOCATION`<br/>`NSLocationWhenInUseUsageDescription` | Yalnızca uygulama açıkken (*When In Use*) üç işlev için kullanılır:<br/>1. Bulunulan şehrin anlık hava durumu bilgisini (`OpenWeatherMap`) göstermek.<br/>2. Bulunulan ile ait yerel RSS haber kaynaklarını (`CityRssService`) listelemek.<br/>3. Kullanıcının mevcut konumundan Formula 1 pistlerine olan kuş uçuşu mesafeyi (`Geolocator`) hesaplamak ve harita navigasyonu başlatmak. |
-| **İnternet ve Ağ Erişimi** | `android.permission.INTERNET` | RSS haber kaynakları, OpenF1 telemetri servisi, Jolpica/Ergast şampiyona verileri ve Google Gemini yapay zeka API uç noktaları ile güvenli (`HTTPS`) veri iletişimi sağlamak amacıyla kullanılır. |
-| **Harici Uygulama / Bağlantı Açma** | `url_launcher` / `queries` | Haberlerin orijinal kaynaklarını tarayıcıda görüntülemek ve kullanıcının talebi doğrultusunda harici harita uygulamalarını (*Google Maps, Apple Haritalar*) başlatmak için kullanılır. |
-
-### 2. Veri Gizliliği, Güvenlik ve Saklama İlkeleri
-
-1. **Konum Verilerinin İşlenmesi:** Cihazdan alınan GPS koordinatları yalnızca çalışma zamanında (*runtime*) anlık hesaplama ve hava durumu sorgusu için kullanılır; **hiçbir uzak veritabanında depolanmaz, geçmişe dönük takip edilmez ve reklam/analitik ağlarıyla paylaşılmaz.** Konum izni verilmemesi durumunda uygulama varsayılan konum (Elâzığ) ile kesintisiz çalışmaya devam eder.
-2. **Kişisel Verilerin Korunması:** Uygulama, kullanıcılardan zorunlu kimlik bilgisi, rehber, kamera, mikrofon veya medya galerisi erişimi talep etmez.
-3. **Yerel Depolama (`SharedPreferences`):** Kullanıcının manuel olarak eklediği özel RSS haber kaynakları yalnızca cihazın kendi yerel hafızasında saklanır ve uygulama silindiğinde cihazdan tamamen temizlenir.
-4. **API Anahtarı Güvenliği (`flutter_dotenv`):** Dış servis anahtarları (`GEMINI_API_KEY`, `OPENWEATHER_API_KEY`) kaynak kod içerisine gömülmemiş olup `.env` ortam değişkenleri üzerinden izole edilmiştir.
+| [OpenF1](https://openf1.org), [Jolpica](https://github.com/jolpica/jolpica-f1) | Race data and standings | Nothing personal |
+| [Open-Meteo](https://open-meteo.com) | Weather | Approximate location |
+| News sites | Feeds and articles | Articles open in a built-in browser, so the site may set cookies |
+| Image hosts | Photos, flags and circuit maps | Nothing personal |
+| GitHub | Update checks (can be turned off) | Nothing personal |
+| Google Gemini | AI summaries, only if you turn them on | Article text and race data, with your own key |
 
 ---
 
-## Teknoloji Yığını ve Mimari
-
-- **Çatı & Dil:** Flutter SDK & Dart (`^3.13.5`)
-- **Yapay Zeka Servisleri:** Google Gemini REST API (`gemini-1.5-flash` & `gemini-2.5-flash`)
-- **Spor & Telemetri API'leri:** OpenF1 API v1 (İstek Kuyruklama + 10 dk Önbellek Mekanizması), Jolpica (Ergast) F1 API
-- **Hava Durumu & Konum:** OpenWeatherMap API, `geolocator` (`^14.1.2`)
-- **Ağ, Veri ve Depolama:** `http` (`^1.2.2`), `xml` (`^6.5.0`), `shared_preferences` (`^2.5.6`), `flutter_dotenv` (`^6.0.1`), `webview_flutter` (`^4.14.1`), `url_launcher` (`^6.3.0`), `share_plus`
-
-
-##  Kurulum ve Çalıştırma
-
-1. **Projeyi klonlayın:**
-   ```bash
-   git clone https://github.com/kullanici-adiniz/eureka.git
-   cd eureka
-   ```
-
-2. **Ortam değişkenlerini (`.env`) yapılandırın:**
-   Proje kök dizininde `.env` adlı bir dosya oluşturun ve API anahtarlarınızı tanımlayın:
-   ```env
-   GEMINI_API_KEY=gemini_api_anahtariniz
-   OPENWEATHER_API_KEY=openweather_api_anahtariniz
-   ```
-
-3. **Bağımlılıkları yükleyin:**
-   ```bash
-   flutter pub get
-   ```
-
-4. **Uygulamayı çalıştırın veya Release APK üretin:**
-   ```bash
-   # Geliştirme modunda çalıştırmak için:
-   flutter run
-
-   # Release APK çıktısı almak için:
-   flutter build apk --release
-   ```
-
----
-
-<p align="center">
-  <sub><b>Fırat Üniversitesi — Lisans Bitirme Projesi</b> kapsamında geliştirilmiştir.</sub>
-</p>
+Developed as a bachelor's graduation project at Fırat University. Eureka is an independent project and is not affiliated with Formula 1, the FIA or any team.
