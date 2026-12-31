@@ -50,11 +50,15 @@ class _FloatingSheetRoute extends PopupRoute<void> {
     snapToEnd: true,
   );
 
-  void _drag(double fraction) => controller!.value -= fraction;
+  // Panel kapanırken parmak hâlâ ekrandaysa hareketi onu geri açmasın.
+  void _drag(double fraction) {
+    if (isCurrent) controller!.value -= fraction;
+  }
 
   void _release(double velocity) {
+    if (!isCurrent) return;
     if (velocity > 700 || (velocity > -200 && controller!.value < 0.7)) {
-      if (isCurrent) navigator?.pop();
+      navigator?.pop();
     } else {
       controller!.animateWith(createSimulation(forward: true));
     }

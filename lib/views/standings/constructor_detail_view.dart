@@ -185,7 +185,7 @@ class _ConstructorDetailViewState extends State<ConstructorDetailView> {
                     driverNumber: s?.races.last.number,
                   ),
                   InfoCard(title: tx('Takım', 'Team'), rows: [
-                    (tx('Merkez', 'Base'), team.base),
+                    (tx('Merkez', 'Base'), tl(team.base)),
                     team.boss,
                     team.technical,
                     (tx('Güç ünitesi', 'Power unit'), team.powerUnit),
@@ -244,7 +244,7 @@ class _Header extends StatelessWidget {
                           letterSpacing: -0.5)),
                   if (team != null) ...[
                     const SizedBox(height: 3),
-                    Text(team!.base,
+                    Text(tl(team!.base),
                         style: TextStyle(
                             fontSize: 14,
                             color: CupertinoColors.secondaryLabel

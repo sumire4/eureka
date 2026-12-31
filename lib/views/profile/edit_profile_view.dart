@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart';
 
 import '../../data/f1_grid.dart';
+import '../../services/profile_photo.dart';
 import '../../services/profile_store.dart';
 import '../../widgets/ios_glass_dialog.dart';
 import '../../widgets/liquid_glass_list.dart';
@@ -35,6 +36,36 @@ class _EditProfileViewState extends State<EditProfileView> {
 
   bool get _isDirty => _nameCtrl.text.trim() != _store.name;
   bool get _canSave => _nameCtrl.text.trim().isNotEmpty;
+
+  bool _picking = false;
+
+  Future<void> _pickPhoto() async {
+    if (_picking) return;
+    setState(() => _picking = true);
+    try {
+      final photo = await ProfilePhoto.pick();
+      if (photo != null) await _store.setPhoto(photo);
+    } catch (_) {
+      if (mounted) {
+        showCupertinoDialog<void>(
+          context: context,
+          builder: (dialog) => CupertinoAlertDialog(
+            title: Text(tx('Fotoğraf Açılamadı', 'Could Not Open Photo')),
+            content: Text(tx('Lütfen başka bir fotoğraf seçin.',
+                'Please choose another photo.')),
+            actions: [
+              CupertinoDialogAction(
+                onPressed: () => Navigator.of(dialog).pop(),
+                child: Text(tx('Tamam', 'OK')),
+              ),
+            ],
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _picking = false);
+    }
+  }
 
   void _save() {
     final nav = Navigator.of(context);
@@ -94,6 +125,7 @@ class _EditProfileViewState extends State<EditProfileView> {
                 Center(
                   child: ProfileAvatar(
                     initial: ProfileStore.initialOf(_nameCtrl.text),
+                    photo: _store.photo,
                     accent: teamColor(_store.favoriteTeam),
                     size: 88,
                   ),
@@ -120,6 +152,30 @@ class _EditProfileViewState extends State<EditProfileView> {
                   ],
                 ),
                 const FavoritesSection(),
+                IosGlassSection(
+                  header: tx('Profil Fotoğrafı', 'Profile Photo'),
+                  children: [
+                    IosGlassTile(
+                      title: tx('Galeriden Seç', 'Choose from Gallery'),
+                      trailing: _picking
+                          ? const CupertinoActivityIndicator()
+                          : null,
+                      onTap: _pickPhoto,
+                    ),
+                    if (_store.photo != null)
+                      CupertinoListTile(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 18, vertical: 11),
+                        title: Text(tx('Fotoğrafı Kaldır', 'Remove Photo'),
+                            style: TextStyle(
+                                fontSize: 17,
+                                letterSpacing: -0.4,
+                                color: CupertinoColors.destructiveRed
+                                    .resolveFrom(context))),
+                        onTap: () => _store.setPhoto(null),
+                      ),
+                  ],
+                ),
               ],
             ),
           ),

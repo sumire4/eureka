@@ -4,6 +4,7 @@ import 'package:flutter/rendering.dart';
 import 'core/theme/ios_theme.dart';
 import 'services/ai_settings.dart';
 import 'services/favorites_store.dart';
+import 'services/feed_store.dart';
 import 'services/profile_store.dart';
 import 'services/race_notifications.dart';
 import 'services/saved_news_store.dart';
@@ -11,6 +12,7 @@ import 'services/update_service.dart';
 import 'views/ai/race_analysis_page.dart';
 import 'views/news/news_view.dart';
 import 'views/search/search_view.dart';
+import 'views/setup/setup_view.dart';
 import 'views/standings/standings_view.dart';
 import 'widgets/liquid_bottom_bar.dart';
 import 'core/lang.dart';
@@ -21,6 +23,7 @@ void main() async {
   await Future.wait([
     ProfileStore.instance.load(),
     SavedNewsStore.instance.load(),
+    FeedStore.instance.load(),
   ]);
   await FavoritesStore.instance.load();
   // Güvenli depo yavaş açılabilir; açılışı bekletmez.
@@ -85,11 +88,27 @@ class _EurekaAppState extends State<EurekaApp> {
             child: child!,
           );
         },
-        home: const MainTabScaffold(),
+        home: const _Home(),
         debugShowCheckedModeBanner: false,
       ),
     );
   }
+}
+
+/// Kurulum bitmediyse kurulum ekranı, bittiyse sekmeler.
+class _Home extends StatelessWidget {
+  const _Home();
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: ProfileStore.instance,
+        builder: (context, _) => AnimatedSwitcher(
+          duration: const Duration(milliseconds: 500),
+          child: ProfileStore.instance.setupDone
+              ? const MainTabScaffold()
+              : const SetupView(),
+        ),
+      );
 }
 
 class MainTabScaffold extends StatefulWidget {

@@ -68,6 +68,9 @@ void main() {
     expect(AiSettings.instance.active, isFalse);
     await t.pumpWidget(app(const SettingsView()));
     await t.pump();
+    await t.scrollUntilVisible(find.text('Gemini Analizleri'), 200,
+        scrollable: find.byType(Scrollable).first);
+    await t.pump();
     final row = find.ancestor(
         of: find.text('Gemini Analizleri'), matching: find.byType(CupertinoListTile));
     final sw = find.descendant(of: row, matching: find.byType(Ios27Switch));
@@ -119,7 +122,7 @@ void main() {
     });
   }
 
-  testWidgets('alt bar küçülürken taşmaz', (t) async {
+  testWidgets('alt bar yalnızca ikon gösterir, küçülürken taşmaz', (t) async {
     phone(t);
     Widget bar(bool compact) => app(Align(
           alignment: Alignment.bottomCenter,
@@ -137,10 +140,20 @@ void main() {
           ),
         ));
     await t.pumpWidget(bar(false));
+    expect(find.text('Haberler'), findsNothing);
+    double height() => t
+        .getSize(find
+            .descendant(
+                of: find.byType(LiquidPillBottomBar),
+                matching: find.byType(AnimatedContainer))
+            .first)
+        .height;
+    expect(height(), 62);
     await t.pumpWidget(bar(true));
     for (var i = 0; i < 10; i++) {
       await t.pump(const Duration(milliseconds: 30));
       expect(t.takeException(), isNull);
     }
+    expect(height(), 52);
   });
 }

@@ -1,20 +1,19 @@
 import 'package:flutter/cupertino.dart';
-import 'package:flutter/foundation.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../../core/haptics.dart';
 import '../../core/theme/accent.dart';
 import '../../services/ai_settings.dart';
-import '../../services/app_cache.dart';
+import '../../services/feed_store.dart';
 import '../../services/profile_store.dart';
 import '../../services/race_notifications.dart';
 import '../../widgets/notification_toggle.dart';
-import '../../services/update_service.dart';
 import '../../widgets/ios27_switch.dart';
 import '../../widgets/ios_glass_dialog.dart';
+import '../../widgets/language_flag.dart';
 import '../../widgets/liquid_glass_list.dart';
-import 'about_views.dart';
+import 'advanced_settings_view.dart';
 import 'ai_key_view.dart';
+import 'feeds_view.dart';
 import 'profile_view.dart' show ValueTrailing;
 import 'updater_view.dart';
 import '../../core/lang.dart';
@@ -27,92 +26,38 @@ class SettingsView extends StatefulWidget {
 }
 
 class _SettingsViewState extends State<SettingsView> {
-  static const _github =
-      'https://github.com/${UpdateConfig.owner}/${UpdateConfig.repo}';
   final _store = ProfileStore.instance;
   final _ai = AiSettings.instance;
   final _notifications = RaceNotifications.instance;
-  InstalledVersion? _version;
-  int? _cacheSize;
-
+  final _feeds = FeedStore.instance;
   @override
   void initState() {
     super.initState();
     _store.load();
-    UpdateService.installedVersion().then((v) {
-      if (mounted) setState(() => _version = v);
-    });
-    _measureCache();
   }
 
-  Future<void> _measureCache() async {
-    final size = await AppCache.size();
-    if (mounted) setState(() => _cacheSize = size);
-  }
+  void _push(Widget page) =>
+      Navigator.of(context).push(CupertinoPageRoute(builder: (_) => page));
 
-  void _clearCache() => showIosGlassDialog(
-        context: context,
-        title: tx('Önbellek Temizlensin mi?', 'Clear Cache?'),
-        message: tx('İndirilen görseller silinir ve gerektiğinde yeniden yüklenir. '
-            'Profiliniz ve kaydettiğiniz haberler etkilenmez.',
-            'Downloaded images are deleted and loaded again when needed. Your profile and saved news are not affected.'),
-        confirmText: tx('Temizle', 'Clear'),
-        onConfirm: () async {
-          await AppCache.clear();
-          await _measureCache();
-        },
-      );
-
-  void _resetSettings() => showIosGlassDialog(
-        context: context,
-        title: tx('Ayarlar Sıfırlansın mı?', 'Reset Settings?'),
-        message: tx('Görünüm ve uygulama ayarları varsayılana döner. Adınız, '
-            'favorileriniz ve Gemini anahtarınız korunur.',
-            'Appearance and app settings return to their defaults. Your name, favourites, language and Gemini key are kept.'),
-        confirmText: tx('Sıfırla', 'Reset'),
-        isDestructive: true,
-        onConfirm: _store.resetSettings,
-      );
-
-  /// Hata bildirimi, sürüm bilgisi hazır doldurulmuş olarak GitHub'da açılır.
-  void _reportIssue() {
-    final info =
-        'Eureka ${_version?.label ?? ''} · ${defaultTargetPlatform.name}';
-    openLink(
-        '$_github/issues/new?body=${Uri.encodeComponent('\n\n---\n$info')}');
-  }
-
-  void _share() => SharePlus.instance.share(ShareParams(
-      text: tx('Eureka: Türkçe Formula 1 haberleri, puan durumu ve yarış '
-          'analizleri\n$_github',
-          'Eureka: Formula 1 news, standings and race analysis\n$_github')));
-
-  void _pickStartTab() => showCupertinoModalPopup<void>(
-        context: context,
-        builder: (sheet) => CupertinoActionSheet(
-          title: Text(tx('Uygulama hangi sekmeyle açılsın?', 'Which tab should the app open with?')),
-          actions: [
-            for (final t in AppStartTab.values)
-              CupertinoActionSheetAction(
-                isDefaultAction: t == _store.startTab,
-                onPressed: () {
-                  _store.setStartTab(t);
-                  Navigator.of(sheet).pop();
-                },
-                child: Text(t.label),
-              ),
-          ],
-          cancelButton: CupertinoActionSheetAction(
-            onPressed: () => Navigator.of(sheet).pop(),
-            child: Text(tx('Vazgeç', 'Cancel')),
-          ),
-        ),
-      );
-
-  void _setAutoUpdate(bool v) {
-    _store.setAutoUpdateCheck(v);
-    // Açılır açılmaz ilk denetimi yap; profil ekranındaki rozet hemen görünsün.
-    if (v) UpdateStatus.instance.refresh();
+  /// İngilizceye geçildiğinde ana ekran hâlâ Türkçe bir akış gösteriyorsa
+  /// İngilizce olanı önerilir.
+  void _setLanguage(AppLanguage v) {
+    final changed = v != _store.language;
+    _store.setLanguage(v);
+    if (!changed ||
+        v != AppLanguage.en ||
+        _feeds.home.language != AppLanguage.tr) {
+      return;
+    }
+    showIosGlassDialog(
+      context: context,
+      title: tx('Haber Akışı Türkçe', 'Your News Is in Turkish'),
+      message: tx('Ana ekrandaki haberler Türkçe bir kaynaktan geliyor. İngilizce bir akışa geçmek ister misiniz?',
+          'The news on your home screen comes from a Turkish source. Would you like to switch to an English feed?'),
+      cancelText: tx('Şimdi Değil', 'Not Now'),
+      confirmText: tx('Akış Seç', 'Choose Feed'),
+      onConfirm: () => _push(const FeedsView(highlight: kEnglishFeed)),
+    );
   }
 
   void _openAiKey() => Navigator.of(context)
@@ -132,7 +77,7 @@ class _SettingsViewState extends State<SettingsView> {
   Widget build(BuildContext context) {
     return CupertinoPageScaffold(
       child: ListenableBuilder(
-        listenable: Listenable.merge([_store, _ai, _notifications]),
+        listenable: Listenable.merge([_store, _ai, _notifications, _feeds]),
         builder: (context, _) => CustomScrollView(
           physics: const BouncingScrollPhysics(
             parent: AlwaysScrollableScrollPhysics(),
@@ -161,41 +106,6 @@ class _SettingsViewState extends State<SettingsView> {
                     selected: _store.textSize,
                     onChanged: _store.setTextSize,
                   ),
-                  IosGlassTile(
-                    title: tx('Saydamlığı Azalt', 'Reduce Transparency'),
-                    subtitle: tx('Bulanık cam yerine düz zemin; pili de korur',
-                        'Solid background instead of blurred glass; saves battery'),
-                    trailing: Ios27Switch(
-                      value: _store.reduceTransparency,
-                      onChanged: _store.setReduceTransparency,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            // Yapay zekâ
-            SliverToBoxAdapter(
-              child: IosGlassSection(
-                header: tx('Yapay Zekâ', 'AI'),
-                footer: tx('Açıkken yarış yorumu ve haber özetleri kendi Gemini '
-                    'anahtarınızla üretilir. İstatistiksel yarış analizi bu '
-                    'ayardan bağımsız çalışır.',
-                    'When on, race commentary and news summaries are generated with your own Gemini key. The statistical race analysis works without it.'),
-                children: [
-                  IosGlassTile(
-                    title: tx('Gemini Analizleri', 'Gemini Analysis'),
-                    trailing: Ios27Switch(
-                      value: _ai.active,
-                      onChanged: _setAi,
-                    ),
-                  ),
-                  if (_ai.hasKey)
-                    IosGlassTile(
-                      title: tx('API Anahtarı', 'API Key'),
-                      trailing: ValueTrailing(_ai.maskedKey),
-                      onTap: _openAiKey,
-                    ),
                 ],
               ),
             ),
@@ -203,7 +113,7 @@ class _SettingsViewState extends State<SettingsView> {
             // Uygulama
             SliverToBoxAdapter(
               child: IosGlassSection(
-                header: tx('Uygulama', 'App'),
+                header: tx('Genel', 'General'),
                 children: [
                   IosGlassTile(
                     title: tx('Dil', 'Language'),
@@ -212,50 +122,24 @@ class _SettingsViewState extends State<SettingsView> {
                       groupValue: _store.language,
                       children: {
                         for (final l in AppLanguage.values)
-                          l: Text(l.flag,
-                              semanticsLabel: l.label,
-                              style: const TextStyle(fontSize: 20)),
+                          l: LanguageFlag(l),
                       },
                       onValueChanged: (v) {
                         Haptics.selectionClick();
-                        _store.setLanguage(v ?? AppLanguage.tr);
+                        _setLanguage(v ?? AppLanguage.tr);
                       },
                     ),
                   ),
                   IosGlassTile(
-                    title: tx('Açılış Sekmesi', 'Start Tab'),
-                    trailing: ValueTrailing(_store.startTab.label),
-                    onTap: _pickStartTab,
-                  ),
-                  IosGlassTile(
-                    title: tx('Sıcaklık Birimi', 'Temperature Unit'),
-                    trailing: CupertinoSlidingSegmentedControl<bool>(
-                      groupValue: _store.fahrenheit,
-                      children: const {false: Text('°C'), true: Text('°F')},
-                      onValueChanged: (v) => _store.setFahrenheit(v ?? false),
-                    ),
-                  ),
-                  IosGlassTile(
-                    title: tx('Dokunsal Geri Bildirim', 'Haptic Feedback'),
-                    trailing: Ios27Switch(
-                      value: _store.haptics,
-                      onChanged: _store.setHaptics,
-                    ),
+                    title: tx('Haber Akışları', 'News Feeds'),
+                    trailing: ValueTrailing(_feeds.home.title),
+                    onTap: () => _push(const FeedsView()),
                   ),
                   IosGlassTile(
                     title: tx('Yazılım Güncelleme', 'Software Update'),
                     trailing: const CupertinoListTileChevron(),
                     onTap: () => Navigator.of(context).push(
                       CupertinoPageRoute(builder: (_) => const UpdaterView()),
-                    ),
-                  ),
-                  IosGlassTile(
-                    title: tx('Güncellemeleri Otomatik Denetle', 'Check for Updates Automatically'),
-                    subtitle: tx('Uygulama açılırken yeni sürümü ara',
-                        'Look for a new version when the app opens'),
-                    trailing: Ios27Switch(
-                      value: _store.autoUpdateCheck,
-                      onChanged: _setAutoUpdate,
                     ),
                   ),
                 ],
@@ -293,51 +177,38 @@ class _SettingsViewState extends State<SettingsView> {
               ),
             ),
 
-            // Depolama
+            // Yapay zekâ
             SliverToBoxAdapter(
               child: IosGlassSection(
-                header: tx('Depolama', 'Storage'),
+                header: tx('Yapay Zekâ', 'AI'),
+                footer: tx('Açıkken yarış yorumu ve haber özetleri kendi Gemini '
+                    'anahtarınızla üretilir. İstatistiksel yarış analizi bu '
+                    'ayardan bağımsız çalışır.',
+                    'When on, race commentary and news summaries are generated with your own Gemini key. The statistical race analysis works without it.'),
                 children: [
                   IosGlassTile(
-                    title: tx('Önbelleği Temizle', 'Clear Cache'),
-                    trailing: ValueTrailing(
-                        _cacheSize == null ? '…' : AppCache.label(_cacheSize!)),
-                    onTap: _clearCache,
+                    title: tx('Gemini Analizleri', 'Gemini Analysis'),
+                    trailing: Ios27Switch(
+                      value: _ai.active,
+                      onChanged: _setAi,
+                    ),
                   ),
-                  IosGlassTile(
-                    title: tx('Ayarları Sıfırla', 'Reset Settings'),
-                    onTap: _resetSettings,
-                  ),
+                  if (_ai.hasKey)
+                    IosGlassTile(
+                      title: tx('API Anahtarı', 'API Key'),
+                      trailing: ValueTrailing(_ai.maskedKey),
+                      onTap: _openAiKey,
+                    ),
                 ],
               ),
             ),
 
-            // Açık kaynak
             SliverToBoxAdapter(
               child: IosGlassSection(
-                header: tx('Açık Kaynak', 'Open Source'),
                 children: [
                   IosGlassTile(
-                    title: tx('GitHub Sayfası', 'GitHub Page'),
-                    subtitle: tx('Kaynak kodu', 'Source code'),
-                    onTap: () => openLink(_github),
-                  ),
-                  IosGlassTile(
-                    title: tx('Hata Bildir veya Öner', 'Report a Bug or Suggest'),
-                    onTap: _reportIssue,
-                  ),
-                  IosGlassTile(
-                    title: tx('Sürüm Notları', 'Release Notes'),
-                    onTap: () => openLink('$_github/releases'),
-                  ),
-                  IosGlassTile(
-                    title: tx('Uygulamayı Paylaş', 'Share the App'),
-                    onTap: _share,
-                  ),
-                  IosGlassTile(
-                    title: tx('Açık Kaynak Lisansları', 'Open Source Licences'),
-                    onTap: () => Navigator.of(context).push(
-                        CupertinoPageRoute(builder: (_) => const LicensesView())),
+                    title: tx('İleri Seviye Ayarlar', 'Advanced Settings'),
+                    onTap: () => _push(const AdvancedSettingsView()),
                   ),
                 ],
               ),

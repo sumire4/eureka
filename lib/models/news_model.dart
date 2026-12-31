@@ -5,12 +5,16 @@ class NewsItem {
   final String pubDate;
   final String? imageUrl;
 
+  /// Yalnızca akıştan okunurken dolar; karışık listeyi sıralar.
+  final DateTime? published;
+
   NewsItem({
     required this.title,
     required this.description,
     required this.link,
     required this.pubDate,
     this.imageUrl,
+    this.published,
   });
 
   Map<String, dynamic> toJson() => {

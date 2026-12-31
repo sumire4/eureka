@@ -9,6 +9,8 @@ import '../core/lang.dart';
 class LiquidBottomBarItem {
   final IconData icon;
   final IconData activeIcon;
+
+  /// Ekranda yazmaz; ekran okuyucu okur.
   final String label;
 
   const LiquidBottomBarItem({
@@ -31,8 +33,7 @@ class LiquidPillBottomBar extends StatefulWidget {
   // Standart ve Kompakt Ölçüler
   static const double _barHeightNormal = 62.0;
   static const double _barHeightCompact = 52.0;
-  static const double _iconSize = 22.0;
-  static const double _fontSize = 10.0;
+  static const double _iconSize = 24.0;
 
   const LiquidPillBottomBar({
     super.key,
@@ -232,7 +233,7 @@ class _LiquidPillBottomBarState extends State<LiquidPillBottomBar> {
                                     ),
                                   ),
 
-                                  // 2. İkonlar ve Metinler
+                                  // 2. İkonlar
                                   Padding(
                                     padding: const EdgeInsets.symmetric(horizontal: horizontalMargin),
                                     child: Row(
@@ -246,6 +247,11 @@ class _LiquidPillBottomBarState extends State<LiquidPillBottomBar> {
                                             : inactiveLabelColor;
 
                                         return Expanded(
+                                          child: Semantics(
+                                          container: true,
+                                          button: true,
+                                          selected: isSelected,
+                                          label: item.label,
                                           child: GestureDetector(
                                             behavior: HitTestBehavior.opaque,
                                             onTap: () {
@@ -254,10 +260,8 @@ class _LiquidPillBottomBarState extends State<LiquidPillBottomBar> {
                                             },
                                             child: SizedBox(
                                               height: double.infinity,
-                                              child: Column(
-                                                mainAxisAlignment: MainAxisAlignment.center,
-                                                children: [
-                                                  AnimatedScale(
+                                              child: Center(
+                                                  child: AnimatedScale(
                                                     scale: isDragging ? 1.15 : (isSelected ? 1.05 : 1.0),
                                                     duration: const Duration(milliseconds: 180),
                                                     curve: Curves.easeOutCubic,
@@ -267,35 +271,9 @@ class _LiquidPillBottomBarState extends State<LiquidPillBottomBar> {
                                                       color: color,
                                                     ),
                                                   ),
-                                                  // Kaydırma esnasında etiket hafifçe gizlenir, sadece şık ikon kalır
-                                                  AnimatedCrossFade(
-                                                    duration: const Duration(milliseconds: 180),
-                                                    crossFadeState: widget.isCompact
-                                                        ? CrossFadeState.showSecond
-                                                        : CrossFadeState.showFirst,
-                                                    firstChild: Padding(
-                                                      padding: const EdgeInsets.only(top: 2.5),
-                                                      child: Text(
-                                                        item.label,
-                                                        maxLines: 1,
-                                                        overflow: TextOverflow.ellipsis,
-                                                        style: TextStyle(
-                                                          fontFamily: 'SF Pro',
-                                                          fontSize: LiquidPillBottomBar._fontSize,
-                                                          fontWeight: isSelected
-                                                              ? FontWeight.w600
-                                                              : FontWeight.w500,
-                                                          color: color,
-                                                          decoration: TextDecoration.none,
-                                                        ),
-                                                      ),
-                                                    ),
-                                                    secondChild: const SizedBox.shrink(),
-                                                  ),
-                                                ],
                                               ),
                                             ),
-                                          ),
+                                          )),
                                         );
                                       }),
                                     ),

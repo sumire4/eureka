@@ -9,11 +9,15 @@ class IosGlassSection extends StatelessWidget {
   final String? footer;
   final List<Widget> children;
 
+  /// Ayırıcı çizginin sol boşluğu; simgeli satırlarda yazıyla hizalanır.
+  final double dividerInset;
+
   const IosGlassSection({
     super.key,
     this.header,
     this.footer,
     required this.children,
+    this.dividerInset = 16,
   });
 
   static const double _radius = 12;
@@ -47,11 +51,7 @@ class IosGlassSection extends StatelessWidget {
                 children: [
                   for (var i = 0; i < children.length; i++) ...[
                     if (i > 0)
-                      Container(
-                        height: 0.5,
-                        margin: const EdgeInsets.only(left: 16),
-                        color: CupertinoColors.separator.resolveFrom(context),
-                      ),
+                      ListDivider(inset: dividerInset),
                     children[i],
                   ],
                 ],
@@ -72,13 +72,42 @@ class IosGlassSection extends StatelessWidget {
   }
 }
 
-class IosGlassTile extends StatelessWidget {
-  /// Vurgu renginde, isteğe bağlı simge.
-  final IconData? icon;
-  final String title;
+class ListDivider extends StatelessWidget {
+  final double inset;
+  const ListDivider({super.key, this.inset = 16});
 
-  /// Boşsa normal metin rengi.
-  final Color? titleColor;
+  @override
+  Widget build(BuildContext context) => Container(
+        height: 0.5,
+        margin: EdgeInsets.only(left: inset),
+        color: CupertinoColors.separator.resolveFrom(context),
+      );
+}
+
+/// Satır başındaki içi boş, vurgu renginde simge.
+class SettingsIcon extends StatelessWidget {
+  final IconData icon;
+  final Color? color;
+  final double glyphSize;
+  const SettingsIcon(this.icon,
+      {super.key, this.color, this.glyphSize = 21});
+
+  static const double size = 26;
+
+  /// Simgeli satırda yazının başladığı yer.
+  static const double textInset = 18 + size + 12;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: size,
+        child: Icon(icon, size: glyphSize, color: color ?? accentOf(context)),
+      );
+}
+
+class IosGlassTile extends StatelessWidget {
+  final IconData? icon;
+  final double iconSize;
+  final String title;
   final String? subtitle;
   final Widget? trailing;
   final VoidCallback? onTap;
@@ -86,8 +115,8 @@ class IosGlassTile extends StatelessWidget {
   const IosGlassTile({
     super.key,
     this.icon,
+    this.iconSize = 21,
     required this.title,
-    this.titleColor,
     this.subtitle,
     this.trailing,
     this.onTap,
@@ -97,17 +126,15 @@ class IosGlassTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return CupertinoListTile(
       padding: const EdgeInsets.symmetric(horizontal: 18.0, vertical: 11.0),
-      leadingSize: 24,
+      leadingSize: SettingsIcon.size,
       leadingToTitle: 12,
-      leading:
-          icon == null ? null : Icon(icon, size: 22, color: accentOf(context)),
+      leading: icon == null ? null : SettingsIcon(icon!, glyphSize: iconSize),
       title: Text(
         title,
         style: TextStyle(
           fontSize: 17.0,
           letterSpacing: -0.4,
-          color: CupertinoDynamicColor.resolve(
-              titleColor ?? CupertinoColors.label, context),
+          color: CupertinoColors.label.resolveFrom(context),
         ),
       ),
       subtitle: subtitle != null

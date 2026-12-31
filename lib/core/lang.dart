@@ -2,11 +2,11 @@ import '../data/english.dart';
 
 /// Arayüz dili. Haber içerikleri kaynağın dilinde kalır.
 enum AppLanguage {
-  tr('🇹🇷', 'Türkçe'),
-  en('🇬🇧', 'English');
+  tr('Türkçe'),
+  en('English');
 
-  final String flag, label;
-  const AppLanguage(this.flag, this.label);
+  final String label;
+  const AppLanguage(this.label);
 }
 
 /// Seçili dil; ProfileStore yönetir.

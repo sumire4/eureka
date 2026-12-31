@@ -9,6 +9,7 @@ import '../../core/theme/app_surface.dart';
 import '../../models/news_model.dart';
 import '../../services/ai_settings.dart';
 import '../../services/dashboard_service.dart';
+import '../../services/feed_store.dart';
 import '../../services/gemini_service.dart';
 import '../../services/rss_service.dart';
 import '../../services/saved_news_store.dart';
@@ -35,6 +36,8 @@ class _NewsViewState extends State<NewsView> {
 
   final _rss = RssService();
   final _saved = SavedNewsStore.instance;
+  final _feeds = FeedStore.instance;
+  late String _url = _feeds.homeUrl;
 
   List<NewsItem> _items = [];
   bool _loading = true;
@@ -47,17 +50,37 @@ class _NewsViewState extends State<NewsView> {
   @override
   void initState() {
     super.initState();
+    _feeds.addListener(_onFeed);
     _loadNews();
     _loadWeather();
     _loadNextRace();
   }
 
+  @override
+  void dispose() {
+    _feeds.removeListener(_onFeed);
+    super.dispose();
+  }
+
+  /// Ana ekranın akışı değişince eski haberler hemen kalkar.
+  void _onFeed() {
+    if (_url == _feeds.homeUrl) return;
+    _url = _feeds.homeUrl;
+    setState(() {
+      _items = [];
+      _loading = true;
+      _failed = false;
+    });
+    _loadNews();
+  }
+
   /// Önce diskteki son haberler, ardından güncelleri. Yenilerken mevcut
   /// liste ekranda kalır.
   Future<void> _loadNews() async {
+    final url = _url;
     if (_items.isEmpty) {
       final cached = await _rss.cachedNews();
-      if (mounted && cached.isNotEmpty) {
+      if (mounted && url == _url && cached.isNotEmpty) {
         setState(() {
           _items = cached;
           _loading = false;
@@ -66,15 +89,15 @@ class _NewsViewState extends State<NewsView> {
     }
     try {
       final fresh = await _rss.fetchNews();
-      if (!mounted) return;
+      if (!mounted || url != _url) return;
       setState(() {
         _items = fresh;
         _failed = false;
       });
     } catch (_) {
-      if (mounted) setState(() => _failed = true);
+      if (mounted && url == _url) setState(() => _failed = true);
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted && url == _url) setState(() => _loading = false);
     }
   }
 
@@ -411,19 +434,20 @@ class _NewsViewState extends State<NewsView> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(14),
-              child: item.imageUrl == null
-                  ? _placeholder(context)
-                  : AppImage(
-                      item.imageUrl!,
-                      height: 190,
-                      width: double.infinity,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) => _placeholder(context),
-                    ),
-            ),
-            const SizedBox(height: 8),
+            // Bazı akışlar görsel vermez; boş kutu gösterilmez.
+            if (item.imageUrl != null) ...[
+              ClipRRect(
+                borderRadius: BorderRadius.circular(14),
+                child: AppImage(
+                  item.imageUrl!,
+                  height: 190,
+                  width: double.infinity,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, _, _) => _placeholder(context),
+                ),
+              ),
+              const SizedBox(height: 8),
+            ],
             Row(
               children: [
                 if (index == 0)

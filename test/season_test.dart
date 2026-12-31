@@ -227,7 +227,7 @@ void main() {
       await t.pump(const Duration(milliseconds: 300));
       expect(store.accent, AppAccent.blue);
       expect(store.toBackup()['settings.accent'], 'blue');
-      await t.scrollUntilVisible(find.text('Açık Kaynak Lisansları'), 300,
+      await t.scrollUntilVisible(find.text('İleri Seviye Ayarlar'), 300,
           scrollable: find.byType(Scrollable).first);
       expect(t.takeException(), isNull);
       await store.resetSettings();

@@ -5,6 +5,9 @@ import 'package:flutter/painting.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'feed_store.dart';
 import 'season_stats.dart';
 
 /// Geçici dosyalar: görseller ve indirilmiş güncelleme paketleri.
@@ -34,6 +37,13 @@ abstract final class AppCache {
         if (f is File && f.path.endsWith('.apk')) await f.delete();
       }
     } catch (_) {}
+  }
+
+  /// Çıkışta silinen kayıtlı kopyalar: ana ekran haberleri ve son aramalar.
+  static Future<void> clearSaved() async {
+    final p = await SharedPreferences.getInstance();
+    await p.remove(FeedStore.newsCacheKey);
+    await p.remove('search.recent');
   }
 
   /// 1536000 → "1,5 MB"

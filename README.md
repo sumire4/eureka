@@ -2,9 +2,9 @@
 
 # Eureka
 
-A Formula 1 companion app for Android and iOS, built with Flutter. The interface is available in Turkish (default) and English; news stays in Turkish.
+A Formula 1 companion app for Android and iOS, built with Flutter. The interface is available in Turkish (default) and English, and you choose where your news comes from.
 
-Eureka brings F1 news, championship standings, season statistics, a statistical race prediction and searchable profiles of drivers, teams and circuits, past and present, together in one place. Optional AI summaries are off by default and use your own Gemini API key.
+Eureka brings F1 news, championship standings, season statistics, a statistical race prediction and searchable profiles of drivers, teams and circuits, past and present, together in one place. Pick the source of your home screen news, add any RSS feed, and read local papers from 42 Turkish cities in one mixed list. Optional AI summaries are off by default and use your own Gemini API key.
 
 <p align="center">
   <img src="screenshots/1_news.jpg" width="19%" alt="News"/>
@@ -18,7 +18,7 @@ Eureka brings F1 news, championship standings, season statistics, a statistical 
 
 Eureka has no accounts, ads or analytics, and the developer receives none of your data.
 
-**Stored on your device.** Your profile, settings, saved articles, custom feeds and recent searches stay on the device. If system backup (Google or iCloud) is turned on, they are included in your own backup. You can also export them to a file yourself.
+**Stored on your device.** Your profile, the date you first set up the app, settings, saved articles, custom feeds and recent searches stay on the device. If system backup (Google or iCloud) is turned on, they are included in your own backup. You can also export them to a file yourself.
 
 **Gemini API key.** The key is kept in the device's secure storage (Keychain or Keystore) and is never included in backups or exports. No API keys ship with the app.
 

@@ -8,6 +8,10 @@ import 'package:eureka/main.dart';
 import 'package:eureka/services/profile_store.dart';
 import 'package:eureka/services/race_notifications.dart';
 import 'package:eureka/views/profile/about_views.dart';
+import 'package:eureka/services/feed_store.dart';
+import 'package:eureka/views/profile/advanced_settings_view.dart';
+import 'package:eureka/views/profile/feeds_view.dart';
+import 'package:eureka/views/setup/setup_view.dart';
 import 'package:eureka/views/profile/ai_key_view.dart';
 import 'package:eureka/views/profile/edit_profile_view.dart';
 import 'package:eureka/views/profile/profile_view.dart';
@@ -110,6 +114,10 @@ void main() {
   final pages = <String, Widget Function()>{
     'hesap': () => const ProfileView(),
     'ayarlar': () => const SettingsView(),
+    'ileri seviye': () => const AdvancedSettingsView(),
+    'akışlar': () => const FeedsView(highlight: kEnglishFeed),
+    'akış adresi': () => const FeedAddressView(home: true),
+    'kurulum': () => const SetupView(),
     'aktarma': () => const TransferView(),
     'gizlilik': () => const DataSourcesView(),
     'anahtar': () => const AiKeyView(),
@@ -142,18 +150,22 @@ void main() {
     t.view.physicalSize = const Size(1080, 2400);
     t.view.devicePixelRatio = 3;
     addTearDown(t.view.reset);
-    ProfileStore.instance.autoUpdateCheck = false;
+    ProfileStore.instance
+      ..autoUpdateCheck = false
+      ..setupDone = true;
+    Finder tab(String label) => find.byWidgetPredicate(
+        (w) => w is Semantics && w.properties.label == label);
     await t.pumpWidget(const EurekaApp());
     await t.pump();
-    expect(find.text('Sıralama'), findsWidgets);
+    expect(tab('Sıralama'), findsWidgets);
     await ProfileStore.instance.setLanguage(AppLanguage.en);
     await t.pump();
     await t.pump();
-    expect(find.text('Sıralama'), findsNothing);
-    expect(find.text('Standings'), findsWidgets);
+    expect(tab('Sıralama'), findsNothing);
+    expect(tab('Standings'), findsWidgets);
     await ProfileStore.instance.setLanguage(AppLanguage.tr);
     await t.pump();
-    expect(find.text('Sıralama'), findsWidgets);
+    expect(tab('Sıralama'), findsWidgets);
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 30));
   });

@@ -16,29 +16,31 @@ List<SearchItem> favoriteItems() {
 }
 
 /// Hesap sayfasındaki Favoriler kartı: başlık satırı ve kaydırılan şerit.
-class FavoritesCard extends StatefulWidget {
-  const FavoritesCard({super.key});
+class FavoritesRows extends StatefulWidget {
+  const FavoritesRows({super.key});
 
   @override
-  State<FavoritesCard> createState() => _FavoritesCardState();
+  State<FavoritesRows> createState() => _FavoritesRowsState();
 }
 
-class _FavoritesCardState extends State<FavoritesCard> with ItemOpener {
+class _FavoritesRowsState extends State<FavoritesRows> with ItemOpener {
   @override
   Widget build(BuildContext context) => ListenableBuilder(
         listenable: FavoritesStore.instance,
         builder: (context, _) {
           final items = favoriteItems();
           final text = MediaQuery.textScalerOf(context).scale(11) * 1.4;
-          return IosGlassSection(children: [
+          return Column(children: [
             IosGlassTile(
-              icon: CupertinoIcons.star_fill,
+              icon: CupertinoIcons.star,
+              iconSize: 24,
               title: tx('Favoriler', 'Favourites'),
               trailing: items.isEmpty ? null : ValueTrailing('${items.length}'),
               onTap: () => Navigator.of(context).push(
                   CupertinoPageRoute(builder: (_) => const FavoriteItemsView())),
             ),
-            if (items.isNotEmpty)
+            if (items.isNotEmpty) ...[
+              const ListDivider(inset: SettingsIcon.textInset),
               SizedBox(
                 height: 44 + 5 + text + 22,
                 child: ListView.builder(
@@ -68,6 +70,7 @@ class _FavoritesCardState extends State<FavoritesCard> with ItemOpener {
                   ),
                 ),
               ),
+            ],
           ]);
         },
       );

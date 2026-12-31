@@ -41,6 +41,20 @@ class FavoritesStore extends ChangeNotifier {
     return _persist();
   }
 
+  /// Kurulumda seçilenler. Daha önce yıldızlananlar varsa korunur, yoksa
+  /// liste yalnızca bunlardan oluşur.
+  Future<void> startWith(List<String> keys) async {
+    final p = await SharedPreferences.getInstance();
+    _keys = {...keys, if (p.containsKey(_key)) ..._keys}.toList();
+    await _persist();
+  }
+
+  Future<void> clear() async {
+    _keys = [];
+    notifyListeners();
+    await (await SharedPreferences.getInstance()).remove(_key);
+  }
+
   Future<void> _persist() async {
     notifyListeners();
     await (await SharedPreferences.getInstance()).setStringList(_key, _keys);

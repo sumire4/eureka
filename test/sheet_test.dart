@@ -4,6 +4,8 @@ import 'package:eureka/services/article_reader.dart';
 import 'package:eureka/services/profile_store.dart';
 import 'package:eureka/views/profile/profile_view.dart';
 import 'package:eureka/widgets/f1_logo.dart';
+import 'package:eureka/widgets/floating_sheet.dart';
+import 'package:eureka/widgets/hold_button.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -55,6 +57,18 @@ void main() {
       expect(find.byType(ProfileView), findsOneWidget);
       await t.timedDrag(find.text('Hesap'), const Offset(0, 420),
           const Duration(milliseconds: 600));
+      await t.pumpAndSettle();
+      expect(find.byType(ProfileView), findsNothing);
+    });
+
+    testWidgets('parmak basılıyken kapanırsa geri açılmaz', (t) async {
+      await open(t);
+      final press = await t.startGesture(t.getCenter(find.byType(HoldToConfirmTile)));
+      await t.pump(const Duration(milliseconds: 200));
+      closeFloatingSheet(t.element(find.byType(ProfileView)));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 100));
+      await press.up();
       await t.pumpAndSettle();
       expect(find.byType(ProfileView), findsNothing);
     });

@@ -2,7 +2,7 @@ name: eureka
 description: "Formula 1 haber, puan durumu ve yarış analiz uygulaması."
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 
-version: 2.1.0+5
+version: 2.2.0+6
 
 environment:
   sdk: ^3.13.5

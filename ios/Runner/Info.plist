@@ -10,6 +10,8 @@
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
     <string>Piste olan uzaklığınızı hesaplamak için konumunuza ihtiyaç duyuyoruz.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Profil fotoğrafı seçebilmeniz için kullanılır.</string>
 	<key>CFBundleDisplayName</key>
 	<string>Eureka</string>
 	<key>CFBundleExecutable</key>

@@ -1,10 +1,10 @@
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/news_model.dart';
 import 'favorites_store.dart';
+import 'feed_store.dart';
 import 'profile_store.dart';
 import 'saved_news_store.dart';
 import '../core/lang.dart';
@@ -23,8 +23,14 @@ class BackupData {
   final List<NewsItem> savedNews;
   final List<String> rssFeeds;
   final List<String> favorites;
+
+  /// Eski yedeklerde yoktur; o zaman ana ekran akışı değişmez.
+  final String? homeFeed;
+
+  /// Şehir sayfasından çıkarılmış hazır akışlar.
+  final List<String> hiddenFeeds;
   const BackupData(this.exportedAt, this.profile, this.savedNews, this.rssFeeds,
-      [this.favorites = const []]);
+      [this.favorites = const [], this.homeFeed, this.hiddenFeeds = const []]);
 }
 
 /// Eureka'lar arasında veri taşıyan `.json` yedek dosyası.
@@ -32,13 +38,12 @@ class BackupData {
 class BackupService {
   static const _format = 1;
   static const _maxBytes = 5 * 1024 * 1024;
-  static const rssKey = 'custom_rss_urls';
 
   static String fileName([DateTime? now]) =>
       'eureka-yedek-${(now ?? DateTime.now()).toIso8601String().substring(0, 10)}.json';
 
   static Future<Uint8List> export() async {
-    final prefs = await SharedPreferences.getInstance();
+    final feeds = FeedStore.instance;
     return utf8.encode(const JsonEncoder.withIndent('  ').convert({
       'app': 'eureka',
       'format': _format,
@@ -48,7 +53,9 @@ class BackupService {
         for (final n in SavedNewsStore.instance.items) n.toJson(),
       ],
       'favorites': FavoritesStore.instance.keys,
-      'rssFeeds': prefs.getStringList(rssKey) ?? <String>[],
+      'rssFeeds': [for (final f in feeds.feeds) f.url],
+      'homeFeed': feeds.homeUrl,
+      'hiddenFeeds': feeds.hidden,
     }));
   }
 
@@ -74,12 +81,16 @@ class BackupService {
     final profile = root['profile'];
     final feeds = root['rssFeeds'];
     final favorites = root['favorites'];
+    final home = root['homeFeed'];
+    final hidden = root['hiddenFeeds'];
     return BackupData(
       DateTime.tryParse('${root['exportedAt']}')?.toLocal(),
       profile is Map ? Map<String, dynamic>.from(profile) : {},
       SavedNewsStore.parseList(root['savedNews']),
       feeds is List ? feeds.whereType<String>().where(isWebUrl).toList() : [],
       favorites is List ? favorites.whereType<String>().toList() : [],
+      home is String && isWebUrl(home) ? home : null,
+      hidden is List ? hidden.whereType<String>().where(isWebUrl).toList() : [],
     );
   }
 
@@ -89,10 +100,8 @@ class BackupService {
     await ProfileStore.instance.restoreBackup(data.profile);
     await SavedNewsStore.instance.merge(data.savedNews);
     await FavoritesStore.instance.addAll(data.favorites);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setStringList(rssKey, {
-      ...?prefs.getStringList(rssKey),
-      ...data.rssFeeds,
-    }.toList());
+    await FeedStore.instance.addAll(data.rssFeeds);
+    await FeedStore.instance.hideAll(data.hiddenFeeds);
+    if (data.homeFeed case final url?) await FeedStore.instance.setHome(url);
   }
 }

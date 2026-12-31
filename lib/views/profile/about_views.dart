@@ -61,11 +61,13 @@ class DataSourcesView extends StatelessWidget {
                 'Konumunuz, izin verirseniz, bulunduğunuz ili ve pistlere '
                 'uzaklığı cihazda hesaplamak için kullanılır. Hava durumu için '
                 'Open-Meteo\'ya yaklaşık 1 km\'ye yuvarlanmış konum gönderilir.\n\n'
+                'Haberler ve site simgeleri, seçtiğiniz akışların sitelerinden '
+                'doğrudan indirilir.\n\n'
                 'Bildirimler yarış takvimine göre telefonda kurulur; bildirim '
                 'sunucusu yoktur.\n\n'
                 'Gemini\'yi açarsanız haber metni ve yarış verileri, kendi '
                 'anahtarınızla Google\'a gönderilir.',
-                'Your profile, settings, saved news and recent searches stay on this device and are not sent to the developer. The app has no ads or trackers.\n\nIf you allow it, your location is used on the device to find your city and the distance to circuits. For the weather, a location rounded to about 1 km is sent to Open-Meteo.\n\nNotifications are scheduled on the phone from the race calendar; there is no notification server.\n\nIf you turn on Gemini, news text and race data are sent to Google with your own key.'),
+                'Your profile, settings, saved news and recent searches stay on this device and are not sent to the developer. The app has no ads or trackers.\n\nIf you allow it, your location is used on the device to find your city and the distance to circuits. For the weather, a location rounded to about 1 km is sent to Open-Meteo.\n\nNews and site icons are downloaded directly from the sites of the feeds you choose.\n\nNotifications are scheduled on the phone from the race calendar; there is no notification server.\n\nIf you turn on Gemini, news text and race data are sent to Google with your own key.'),
                 style: TextStyle(fontSize: 14.5, height: 1.4),
               ),
             ),
@@ -102,7 +104,7 @@ class _LicensesViewState extends State<LicensesView> {
     final separator = CupertinoColors.separator.resolveFrom(context);
     return CupertinoPageScaffold(
       navigationBar: CupertinoNavigationBar(
-          middle: Text(tx('Açık Kaynak Lisansları', 'Open Source Licences')), previousPageTitle: tx('Ayarlar', 'Settings')),
+          middle: Text(tx('Açık Kaynak Lisansları', 'Open Source Licences')), previousPageTitle: tx('İleri Seviye', 'Advanced')),
       child: FutureBuilder(
         future: _licenses,
         builder: (context, snap) {

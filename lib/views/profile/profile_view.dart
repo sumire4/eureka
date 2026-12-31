@@ -1,12 +1,17 @@
+import 'dart:typed_data';
+
 import 'package:flutter/cupertino.dart';
 
 import '../../core/haptics.dart';
 import '../../core/theme/accent.dart';
 import '../../data/f1_grid.dart';
+import '../../services/app_cache.dart';
+import '../../services/favorites_store.dart';
 import '../../services/profile_store.dart';
 import '../../services/saved_news_store.dart';
 import '../../services/update_service.dart';
 import '../../widgets/floating_sheet.dart';
+import '../../widgets/hold_button.dart';
 import '../../widgets/ios_glass_dialog.dart';
 import '../../widgets/liquid_glass_list.dart';
 import '../news/saved_news_view.dart';
@@ -47,6 +52,7 @@ class _ProfileViewState extends State<ProfileView> {
   Widget _buildUpdateTile() {
     final latest = _updates.result?.latest;
     return IosGlassTile(
+      icon: CupertinoIcons.arrow_down_circle,
       title: tx('Yazılım Güncelleme', 'Software Update'),
       subtitle: tx('Eureka ${latest!.version} kullanıma hazır',
           'Eureka ${latest.version} is available'),
@@ -62,18 +68,29 @@ class _ProfileViewState extends State<ProfileView> {
     );
   }
 
+  /// Önbellek, ad ve favoriler silinir; kurulum ekranı açılır.
+  Future<void> _signOut() async {
+    final root = Navigator.of(context, rootNavigator: true);
+    await AppCache.clearSaved();
+    // Dosyaların silinmesi uzarsa arkada sürer, çıkışı bekletmez.
+    await AppCache.clear()
+        .timeout(const Duration(seconds: 3), onTimeout: () {});
+    await FavoritesStore.instance.clear();
+    root.popUntil((r) => r.isFirst);
+    await _store.signOut();
+  }
+
+  /// Ekran okuyucuda basılı tutma yerine onay penceresi çıkar.
   void _confirmSignOut() {
     showIosGlassDialog(
       context: context,
       title: tx('Çıkış Yapılsın mı?', 'Sign Out?'),
-      message: tx('Hesabınızdan çıkış yapmak istediğinize emin misiniz?',
-          'Are you sure you want to sign out?'),
+      message: tx('Adınız, fotoğrafınız, favorileriniz ve önbellek silinir; kurulum ekranı açılır.',
+          'Your name, photo, favourites and cache are deleted and the setup screen opens.'),
       cancelText: tx('Vazgeç', 'Cancel'),
       confirmText: tx('Çıkış Yap', 'Sign Out'),
       isDestructive: true,
-      onConfirm: () {
-        // Çıkış oturum temizleme mantığı
-      },
+      onConfirm: _signOut,
     );
   }
 
@@ -108,7 +125,7 @@ class _ProfileViewState extends State<ProfileView> {
               parent: AlwaysScrollableScrollPhysics(),
             ),
             slivers: [
-              // 1. Profil kartı
+              // 1. Profil kartı ve favoriler
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.only(top: 8),
@@ -116,12 +133,17 @@ class _ProfileViewState extends State<ProfileView> {
                     children: [
                       _ProfileHeader(
                         initial: _store.initial,
+                        photo: _store.photo,
                         name: _store.name,
-                        subtitle:
-                            '${_store.favoriteTeam} · ${_store.favoriteDriver}',
+                        subtitle: switch (_store.memberSince) {
+                          final d? => tx('Üyelik tarihi: ${fullDate(d)}',
+                              'Member since ${fullDate(d)}'),
+                          _ => null,
+                        },
                         accent: accent,
                         onTap: () => _push(const EditProfileView()),
                       ),
+                      const FavoritesRows(),
                     ],
                   ),
                 ),
@@ -136,9 +158,10 @@ class _ProfileViewState extends State<ProfileView> {
 
               // 3. Menü
               SliverList.list(children: [
-                const FavoritesCard(),
-                IosGlassSection(children: [
+                IosGlassSection(
+                    dividerInset: SettingsIcon.textInset, children: [
                   IosGlassTile(
+                    icon: CupertinoIcons.bookmark,
                     title: tx('Kaydedilen Haberler', 'Saved News'),
                     trailing: SavedNewsStore.instance.items.isEmpty
                         ? null
@@ -147,28 +170,31 @@ class _ProfileViewState extends State<ProfileView> {
                     onTap: () => _push(const SavedNewsView()),
                   ),
                   IosGlassTile(
+                    icon: CupertinoIcons.arrow_up_arrow_down,
                     title: tx('Verilerimi Aktar', 'Transfer My Data'),
                     onTap: () => _push(const TransferView()),
                   ),
                 ]),
                 IosGlassSection(children: [
                   IosGlassTile(
+                    icon: CupertinoIcons.gear_alt,
                     title: tx('Ayarlar', 'Settings'),
                     onTap: () => _push(const SettingsView()),
                   ),
                 ]),
                 IosGlassSection(children: [
                   IosGlassTile(
+                    icon: CupertinoIcons.hand_raised,
                     title: tx('Veri ve Gizlilik', 'Data & Privacy'),
                     onTap: () => _push(const DataSourcesView()),
                   ),
                 ]),
                 IosGlassSection(children: [
-                  IosGlassTile(
+                  HoldToConfirmTile(
+                    icon: CupertinoIcons.square_arrow_right,
                     title: tx('Çıkış Yap', 'Sign Out'),
-                    titleColor: CupertinoColors.destructiveRed,
-                    trailing: const SizedBox.shrink(),
-                    onTap: _confirmSignOut,
+                    onDone: _signOut,
+                    onAccessibleTap: _confirmSignOut,
                   ),
                 ]),
               ]),
@@ -222,6 +248,7 @@ class ProfileButton extends StatelessWidget {
             children: [
               ProfileAvatar(
                 initial: store.initial,
+                photo: store.photo,
                 accent: teamColor(store.favoriteTeam),
                 size: 36,
               ),
@@ -294,13 +321,15 @@ class _UpdateBadge extends StatelessWidget {
 
 class _ProfileHeader extends StatelessWidget {
   final String initial;
+  final Uint8List? photo;
   final String name;
-  final String subtitle;
+  final String? subtitle;
   final Color accent;
   final VoidCallback onTap;
 
   const _ProfileHeader({
     required this.initial,
+    required this.photo,
     required this.name,
     required this.subtitle,
     required this.accent,
@@ -316,7 +345,8 @@ class _ProfileHeader extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       leadingSize: 60,
       leadingToTitle: 14,
-      leading: ProfileAvatar(initial: initial, accent: accent, size: 60),
+      leading: ProfileAvatar(
+          initial: initial, photo: photo, accent: accent, size: 60),
       title: Text(
         name.isEmpty ? tx('İsimsiz', 'No name') : name,
         overflow: TextOverflow.ellipsis,
@@ -327,14 +357,16 @@ class _ProfileHeader extends StatelessWidget {
           color: label,
         ),
       ),
-      subtitle: Padding(
-        padding: const EdgeInsets.only(top: 2),
-        child: Text(
-          subtitle,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(fontSize: 13, color: secondary),
-        ),
-      ),
+      subtitle: subtitle == null
+          ? null
+          : Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Text(
+                subtitle!,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 13, color: secondary),
+              ),
+            ),
       trailing: const CupertinoListTileChevron(),
       onTap: onTap,
     );
@@ -344,12 +376,16 @@ class _ProfileHeader extends StatelessWidget {
 /// Profil ve düzenleme ekranında ortak kullanılan avatar.
 class ProfileAvatar extends StatelessWidget {
   final String initial;
+
+  /// Yoksa veya açılamazsa baş harf gösterilir.
+  final Uint8List? photo;
   final Color accent;
   final double size;
 
   const ProfileAvatar({
     super.key,
     required this.initial,
+    this.photo,
     required this.accent,
     this.size = 96,
   });
@@ -357,6 +393,15 @@ class ProfileAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = legibleColor(context, accent);
+    final letter = Text(
+      initial,
+      style: TextStyle(
+        fontSize: size * 0.42,
+        fontWeight: FontWeight.w700,
+        color: color,
+        letterSpacing: -0.5,
+      ),
+    );
     return AnimatedContainer(
       duration: const Duration(milliseconds: 300),
       curve: Curves.easeOut,
@@ -367,15 +412,17 @@ class ProfileAvatar extends StatelessWidget {
         color: color.withValues(alpha: 0.16),
       ),
       alignment: Alignment.center,
-      child: Text(
-        initial,
-        style: TextStyle(
-          fontSize: size * 0.42,
-          fontWeight: FontWeight.w700,
-          color: color,
-          letterSpacing: -0.5,
-        ),
-      ),
+      child: photo == null
+          ? letter
+          : ClipOval(
+              child: Image.memory(photo!,
+                  width: size,
+                  height: size,
+                  fit: BoxFit.cover,
+                  gaplessPlayback: true,
+                  filterQuality: FilterQuality.medium,
+                  errorBuilder: (_, _, _) => Center(child: letter)),
+            ),
     );
   }
 }
@@ -420,7 +467,7 @@ class _ProjectInfo extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(40, 10, 40, 0),
       child: Column(
         children: [
-          Image.asset('logo/eureka.png', width: 42, height: 42),
+          Icon(CupertinoIcons.info_circle, size: 58, color: secondary),
           const SizedBox(height: 8),
           Text(
             'Project Eureka',
@@ -432,10 +479,10 @@ class _ProjectInfo extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            tx('Türk F1 tutkunlarının haberleri, puan durumunu ve yarış '
-                'analizlerini tek yerden Türkçe takip edebilmesi için '
+            tx('F1 tutkunlarının haberleri, puan durumunu ve yarış '
+                'analizlerini tek yerden takip edebilmesi için '
                 'geliştirilen açık kaynaklı bir uygulama.',
-                'An open source app made so that Turkish F1 fans can follow news, standings and race analysis in one place.'),
+                'An open source app made so that F1 fans can follow news, standings and race analysis in one place.'),
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 13, height: 1.4, color: secondary),
           ),

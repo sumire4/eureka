@@ -1,12 +1,15 @@
 import 'dart:convert';
+import 'dart:ui' as ui;
 
 import 'package:eureka/data/tr_cities.dart';
-import 'package:eureka/services/city_rss_service.dart';
+import 'package:eureka/data/local_feeds.dart';
 import 'package:eureka/data/f1_circuits.dart';
 import 'package:eureka/data/f1_grid.dart';
 import 'package:eureka/models/news_model.dart';
 import 'package:eureka/services/backup_service.dart';
 import 'package:eureka/services/dashboard_service.dart';
+import 'package:eureka/services/profile_photo.dart';
+import 'package:eureka/services/feed_store.dart';
 import 'package:eureka/services/profile_store.dart';
 import 'package:eureka/services/rss_service.dart';
 import 'package:eureka/services/saved_news_store.dart';
@@ -20,9 +23,9 @@ void main() {
     expect(nearestTrCity(38.68, 39.22), 'Elâzığ');
     expect(nearestTrCity(40.99, 29.03), 'İstanbul'); // Kadıköy
     expect(nearestTrCity(37.42, -122.08), isNull);
-    final fallback = CityRssService.getFeedsForCity(null);
+    final fallback = defaultLocalFeeds(null);
     for (final c in ['İstanbul', 'Ankara', 'İzmir', 'Elâzığ', 'Bursa', 'Antalya']) {
-      expect(CityRssService.getFeedsForCity(c), isNot(same(fallback)), reason: c);
+      expect(defaultLocalFeeds(c), isNot(fallback), reason: c);
     }
   });
 
@@ -44,16 +47,20 @@ void main() {
       await store.setThemeMode(AppThemeMode.dark);
       await SavedNewsStore.instance.toggle(news('a'));
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setStringList(BackupService.rssKey, ['https://a.com/rss']);
+      await prefs.setStringList(FeedStore.listKey, ['https://a.com/rss']);
+      await FeedStore.instance.load();
+      await FeedStore.instance.setHome(kEnglishFeed.url);
       final bytes = await BackupService.export();
 
       // Yeni cihaz: farklı profil, kendi haberi ve akışı var.
       SharedPreferences.setMockInitialValues({
-        BackupService.rssKey: ['https://b.com/rss'],
+        FeedStore.listKey: ['https://b.com/rss'],
       });
       await store.setName('Başka');
       await store.setThemeMode(AppThemeMode.light);
       await SavedNewsStore.instance.load();
+      await FeedStore.instance.load();
+      expect(FeedStore.instance.homeUrl, kDefaultFeed.url);
       await SavedNewsStore.instance.toggle(news('b'));
 
       await BackupService.restore(BackupService.parse(bytes));
@@ -65,8 +72,9 @@ void main() {
       expect(SavedNewsStore.instance.items.map((e) => e.title),
           ['Haber b', 'Haber a']);
       final p = await SharedPreferences.getInstance();
-      expect(p.getStringList(BackupService.rssKey),
-          ['https://b.com/rss', 'https://a.com/rss']);
+      expect(p.getStringList(FeedStore.listKey),
+          ['https://b.com/rss', 'https://a.com/rss', kEnglishFeed.url]);
+      expect(FeedStore.instance.homeUrl, kEnglishFeed.url);
       expect(p.getString('profile.name'), 'Ayşe');
     });
 
@@ -193,5 +201,68 @@ void main() {
     expect(items.single.description, 'Bir.\nİki & üç');
     expect(items.single.pubDate, '31 Ara 2026');
     expect(items.single.imageUrl, 'https://cdn.x/y.jpg');
+  });
+
+  test('üyelik tarihi bir kez yazılır, çıkışta kalır, yedekten geri gelir', () async {
+    final store = ProfileStore.instance;
+    Future<void> join() => store.completeSetup(
+        name: 'A', team: 'Ferrari', driver: 'Charles Leclerc', circuit: 'Monza');
+    store.memberSince = null;
+    await join();
+    final first = store.memberSince!;
+    expect(DateTime.now().difference(first).inMinutes, 0);
+    await store.signOut();
+    await join();
+    expect(store.memberSince, first);
+
+    // Eski telefondan gelen yedekteki tarih daha eskidir, o geçerli olur.
+    store.memberSince = DateTime(2025, 3, 9, 12);
+    final backup = BackupService.parse(await BackupService.export());
+    store.memberSince = first;
+    await BackupService.restore(backup);
+    expect(store.memberSince, DateTime(2025, 3, 9, 12));
+    final saved = (await SharedPreferences.getInstance())
+        .getString('profile.memberSince')!;
+    expect(DateTime.parse(saved).toLocal(), DateTime(2025, 3, 9, 12));
+
+    // Yeni, bozuk veya ileri tarih eskisinin yerine geçmez.
+    for (final bad in ['2026-01-01', 'x', '2999-01-01']) {
+      await store.restoreBackup({'profile.memberSince': bad});
+      expect(store.memberSince, DateTime(2025, 3, 9, 12), reason: bad);
+    }
+  });
+
+  test('profil fotoğrafı kare küçültülür, yedekle taşınır, çıkışta silinir', () async {
+    final store = ProfileStore.instance;
+    // Sol yarısı kırmızı, sağ yarısı mavi 1200×600 fotoğraf.
+    final recorder = ui.PictureRecorder();
+    ui.Canvas(recorder)
+      ..drawRect(const ui.Rect.fromLTWH(0, 0, 600, 600),
+          ui.Paint()..color = const ui.Color(0xFFFF0000))
+      ..drawRect(const ui.Rect.fromLTWH(600, 0, 600, 600),
+          ui.Paint()..color = const ui.Color(0xFF0000FF));
+    final big = await recorder.endRecording().toImage(1200, 600);
+    final png = await big.toByteData(format: ui.ImageByteFormat.png);
+    final photo = await ProfilePhoto.square(png!.buffer.asUint8List());
+
+    final out = (await (await ui.instantiateImageCodec(photo)).getNextFrame()).image;
+    expect((out.width, out.height), (256, 256));
+    final pixels = (await out.toByteData())!;
+    int at(int x) => pixels.getUint32((128 * 256 + x) * 4);
+    expect(at(10), 0xFF0000FF); // kırmızı (RGBA)
+    expect(at(245), 0x0000FFFF); // mavi
+
+    await store.setPhoto(photo);
+    final backup = BackupService.parse(await BackupService.export());
+    await store.signOut();
+    expect(store.photo, isNull);
+    expect((await SharedPreferences.getInstance()).containsKey('profile.photo'),
+        isFalse);
+    await BackupService.restore(backup);
+    expect(store.photo, photo);
+    await store.restoreBackup({'profile.photo': '%%'});
+    expect(store.photo, photo);
+    await store.setPhoto(null);
+    expect(store.toBackup().containsKey('profile.photo'), isFalse);
   });
 }

@@ -1,8 +1,12 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../core/lang.dart';
 
 import '../core/theme/accent.dart';
+import 'profile_photo.dart';
 
 /// Uygulama görünümü: cihaz ayarını izle, hep açık ya da hep koyu.
 enum AppThemeMode { system, light, dark }
@@ -52,11 +56,27 @@ class ProfileStore extends ChangeNotifier {
   static const _kReduceTransparency = 'settings.reduceTransparency';
   static const _kLanguage = 'settings.language';
   static const _kFahrenheit = 'settings.fahrenheit';
+  static const _kSetupDone = 'setup.done';
+  static const _kMemberSince = 'profile.memberSince';
+  static const _kPhoto = 'profile.photo';
 
-  String name = 'Mete';
-  String favoriteTeam = 'Ferrari';
-  String favoriteDriver = 'Charles Leclerc';
-  String favoriteCircuit = 'İstanbul Park';
+  static const _defaultTeam = 'Ferrari';
+  static const _defaultDriver = 'Charles Leclerc';
+  static const _defaultCircuit = 'İstanbul Park';
+
+  String name = '';
+  String favoriteTeam = _defaultTeam;
+  String favoriteDriver = _defaultDriver;
+  String favoriteCircuit = _defaultCircuit;
+
+  /// Kapalıyken uygulama kurulum ekranıyla açılır.
+  bool setupDone = false;
+
+  /// Uygulamaya ilk giriş; çıkış yapınca da korunur, yedekle taşınır.
+  DateTime? memberSince;
+
+  /// Küçük kare profil fotoğrafı; yoksa baş harf gösterilir.
+  Uint8List? photo;
   bool raceNotifications = true;
   bool resultNotifications = true;
   AppThemeMode themeMode = AppThemeMode.system;
@@ -79,7 +99,26 @@ class ProfileStore extends ChangeNotifier {
     _loaded = true;
     final p = await SharedPreferences.getInstance();
     _apply({for (final k in p.getKeys()) k: p.get(k)});
+    // Kurulum ekranından önceki sürümlerde adını girmiş olanlara sorulmaz.
+    setupDone = p.getBool(_kSetupDone) ??
+        (p.getString(_kName)?.isNotEmpty ?? false);
+    if (setupDone && memberSince == null) {
+      // Bu bilgi yokken kurulum yapmış olanlarda uygulamanın yüklendiği gün.
+      DateTime? installed;
+      try {
+        installed = (await PackageInfo.fromPlatform()).installTime;
+      } catch (_) {}
+      await _join(installed);
+    }
     notifyListeners();
+  }
+
+  /// İlk giriş tarihini yalnızca bir kez yazar.
+  Future<void> _join([DateTime? date]) async {
+    if (memberSince != null) return;
+    memberSince = date ?? DateTime.now();
+    await (await SharedPreferences.getInstance())
+        .setString(_kMemberSince, memberSince!.toIso8601String());
   }
 
   /// Tipi uymayan veya eksik değerlerde mevcut değer korunur.
@@ -87,6 +126,20 @@ class ProfileStore extends ChangeNotifier {
     T read<T>(String key, T current) => m[key] is T ? m[key] as T : current;
 
     name = read(_kName, name);
+    // Yedekteki ile eldeki tarihten eski olanı geçerlidir.
+    final joined = DateTime.tryParse(read(_kMemberSince, ''))?.toLocal();
+    if (joined != null &&
+        joined.isBefore(memberSince ?? DateTime.now())) {
+      memberSince = joined;
+    }
+    final image = read(_kPhoto, '');
+    if (image.isNotEmpty && image.length <= ProfilePhoto.maxBytes * 4 / 3) {
+      try {
+        photo = base64.decode(image);
+      } on FormatException {
+        // Bozuk kayıtta eldeki fotoğraf kalır.
+      }
+    }
     favoriteTeam = read(_kTeam, favoriteTeam);
     favoriteDriver = read(_kDriver, favoriteDriver);
     favoriteCircuit = read(_kCircuit, favoriteCircuit);
@@ -119,6 +172,8 @@ class ProfileStore extends ChangeNotifier {
         _kHaptics: haptics,
         _kReduceTransparency: reduceTransparency,
         _kFahrenheit: fahrenheit,
+        _kMemberSince: ?memberSince?.toUtc().toIso8601String(),
+        if (photo case final image?) _kPhoto: base64.encode(image),
       };
 
   /// Yalnızca ayarlar varsayılana döner; ad, favoriler ve dil korunur.
@@ -144,6 +199,35 @@ class ProfileStore extends ChangeNotifier {
     }
   }
 
+  Future<void> completeSetup(
+      {required String name,
+      required String team,
+      required String driver,
+      required String circuit}) async {
+    await restoreBackup({
+      _kName: name.trim(),
+      _kTeam: team,
+      _kDriver: driver,
+      _kCircuit: circuit,
+    });
+    await _join();
+    await _setBool(_kSetupDone, setupDone = true);
+  }
+
+  /// Ad ve favoriler silinir, kurulum ekranı açılır; ayarlar korunur.
+  Future<void> signOut() async {
+    name = '';
+    photo = null;
+    favoriteTeam = _defaultTeam;
+    favoriteDriver = _defaultDriver;
+    favoriteCircuit = _defaultCircuit;
+    final p = await SharedPreferences.getInstance();
+    for (final k in [_kName, _kPhoto, _kTeam, _kDriver, _kCircuit]) {
+      await p.remove(k);
+    }
+    await _setBool(_kSetupDone, setupDone = false);
+  }
+
   /// Avatar için baş harf (Türkçe "i" → "İ" düzeltmesiyle).
   static String initialOf(String name) {
     final t = name.trim();
@@ -167,6 +251,13 @@ class ProfileStore extends ChangeNotifier {
   }
 
   Future<void> setName(String v) => _setString(_kName, name = v.trim());
+  Future<void> setPhoto(Uint8List? v) async {
+    photo = v;
+    if (v != null) return _setString(_kPhoto, base64.encode(v));
+    notifyListeners();
+    await (await SharedPreferences.getInstance()).remove(_kPhoto);
+  }
+
   Future<void> setTeam(String v) => _setString(_kTeam, favoriteTeam = v);
   Future<void> setDriver(String v) => _setString(_kDriver, favoriteDriver = v);
   Future<void> setCircuit(String v) => _setString(_kCircuit, favoriteCircuit = v);
