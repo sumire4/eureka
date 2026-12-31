@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 
 import '../data/f1_circuits.dart';
 import '../data/tr_cities.dart';
+import '../core/lang.dart';
 
 class WeatherData {
   final double temperature;
@@ -57,10 +58,12 @@ class NextRaceInfo {
 
   String get countdownText {
     final diff = start.difference(DateTime.now());
-    if (diff.isNegative) return 'Bu hafta sonu';
-    if (diff.inDays > 0) return '${diff.inDays} gün ${diff.inHours % 24} sa';
-    if (diff.inHours > 0) return '${diff.inHours} sa ${diff.inMinutes % 60} dk';
-    return '${diff.inMinutes} dakika';
+    if (diff.isNegative) return tx('Bu hafta sonu', 'This weekend');
+    if (diff.inDays > 0) return tx('${diff.inDays} gün ${diff.inHours % 24} sa',
+        '${diff.inDays} d ${diff.inHours % 24} h');
+    if (diff.inHours > 0) return tx('${diff.inHours} sa ${diff.inMinutes % 60} dk',
+        '${diff.inHours} h ${diff.inMinutes % 60} min');
+    return tx('${diff.inMinutes} dakika', '${diff.inMinutes} min');
   }
 }
 
@@ -319,7 +322,7 @@ class DashboardService {
           temperature: (current['temperature_2m'] as num).toDouble(),
           code: (current['weather_code'] as num).toInt(),
           isDay: current['is_day'] != 0,
-          cityName: nearestTrCity(lat, lon) ?? 'Konumunuz',
+          cityName: nearestTrCity(lat, lon) ?? tx('Konumunuz', 'Your location'),
         );
       }
     } catch (_) {}
@@ -329,10 +332,10 @@ class DashboardService {
 
   static String getGreeting() {
     final hour = DateTime.now().hour;
-    if (hour >= 6 && hour < 12) return 'Günaydın';
-    if (hour >= 12 && hour < 18) return 'İyi günler';
-    if (hour >= 18 && hour < 23) return 'İyi akşamlar';
-    return 'İyi geceler';
+    if (hour >= 6 && hour < 12) return tx('Günaydın', 'Good morning');
+    if (hour >= 12 && hour < 18) return tx('İyi günler', 'Good afternoon');
+    if (hour >= 18 && hour < 23) return tx('İyi akşamlar', 'Good evening');
+    return tx('İyi geceler', 'Good night');
   }
 
 }

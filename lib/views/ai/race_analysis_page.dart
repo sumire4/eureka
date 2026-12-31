@@ -11,14 +11,10 @@ import '../../core/theme/accent.dart';
 import '../../services/ai_settings.dart';
 import '../../widgets/app_image.dart';
 import 'race_analysis_data.dart';
+import '../../core/lang.dart';
 
 // ───────────────────────── Stil yardımcıları ─────────────────────────
 
-const _months = [
-  'Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz',
-  'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'
-];
-const _days = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
 
 String _hm(DateTime d) =>
     '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
@@ -70,8 +66,8 @@ class _RaceAnalysisPageState extends State<RaceAnalysisPage> {
         physics:
         const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
         slivers: [
-          const CupertinoSliverNavigationBar(
-            largeTitle: Text('Eureka YZ'),
+          CupertinoSliverNavigationBar(
+            largeTitle: Text(tx('Eureka YZ', 'Eureka AI')),
             automaticallyImplyLeading: false,
             border: null,
           ),
@@ -82,8 +78,8 @@ class _RaceAnalysisPageState extends State<RaceAnalysisPage> {
               delegate: SliverChildListDelegate([
                 _Hero(c: _c),
                 _Async<List<Prediction>>(
-                  title: 'Eureka Tahmini',
-                  subtitle: 'İstatistiksel model',
+                  title: tx('Eureka Tahmini', 'Eureka Prediction'),
+                  subtitle: tx('İstatistiksel model', 'Statistical model'),
                   future: _c.prediction,
                   loadingHeight: 260,
                   builder: (_, d) => _PredictionCard(d),
@@ -95,57 +91,60 @@ class _RaceAnalysisPageState extends State<RaceAnalysisPage> {
                   builder: (_, _) => !AiSettings.instance.active
                       ? const SizedBox.shrink()
                       : _Async<Commentary>(
-                          title: 'Yapay Zeka Yorumu',
+                          title: tx('Yapay Zeka Yorumu', 'AI Commentary'),
                           subtitle: 'Gemini',
                           future:
                               _c.commentaryFor(AiSettings.instance.apiKey),
                           loadingHeight: 200,
                           empty:
-                              'Yorum üretilemedi. İnternet bağlantını ve Ayarlar\'daki Gemini anahtarını kontrol et.',
+                              tx('Yorum üretilemedi. İnternet bağlantını ve Ayarlar\'daki Gemini anahtarını kontrol et.',
+                                  'Could not generate commentary. Check your internet connection and the Gemini key in Settings.'),
                           builder: (_, d) => _CommentaryCard(d),
                         ),
                 ),
                 _Async<List<SessionInfo>>(
-                  title: 'Hafta Sonu Programı',
-                  subtitle: 'Yerel saatinle',
+                  title: tx('Hafta Sonu Programı', 'Weekend Schedule'),
+                  subtitle: tx('Yerel saatinle', 'Your local time'),
                   future: _c.nextSessions,
-                  empty: 'Program henüz yayınlanmadı.',
+                  empty: tx('Program henüz yayınlanmadı.', 'The schedule has not been published yet.'),
                   builder: (_, d) => _ScheduleCard(d),
                 ),
                 _Async<Recap>(
-                  title: 'Son Yarış',
+                  title: tx('Son Yarış', 'Last Race'),
                   future: _c.recap,
                   loadingHeight: 320,
                   builder: (_, d) => _RecapCard(d),
                 ),
                 _Async<StintData>(
-                  title: 'Lastik Stratejisi',
-                  subtitle: 'Son yarış',
+                  title: tx('Lastik Stratejisi', 'Tyre Strategy'),
+                  subtitle: tx('Son yarış', 'Last race'),
                   future: _c.stints,
                   loadingHeight: 260,
                   builder: (_, d) => _StintCard(d),
                 ),
                 _Async<RaceWeather>(
-                  title: 'Pist Koşulları',
-                  subtitle: 'Son yarış',
+                  title: tx('Pist Koşulları', 'Track Conditions'),
+                  subtitle: tx('Son yarış', 'Last race'),
                   future: _c.weather,
                   builder: (_, d) => _WeatherCard(d),
                 ),
                 _Async<FormTable>(
-                  title: 'Son 3 Yarış Formu',
+                  title: tx('Son 3 Yarış Formu', 'Form: Last 3 Races'),
                   future: _c.formTable,
                   builder: (_, d) => _FormCard(d),
                 ),
                 _Async<Standings>(
-                  title: 'Pilotlar Şampiyonası',
+                  title: tx('Pilotlar Şampiyonası', 'Drivers\' Championship'),
                   future: _c.standings,
-                  empty: 'Şampiyona verisi bu yarış için henüz mevcut değil.',
+                  empty: tx('Şampiyona verisi bu yarış için henüz mevcut değil.',
+                      'Championship data is not available for this race yet.'),
                   builder: (_, d) => _StandingsCard(d),
                 ),
                 _Async<TrackHistory>(
-                  title: 'Bu Pistte Geçen Yıl',
+                  title: tx('Bu Pistte Geçen Yıl', 'Last Year at This Track'),
                   future: _c.history,
-                  empty: 'Bu pist geçen yıl takvimde yoktu.',
+                  empty: tx('Bu pist geçen yıl takvimde yoktu.',
+                      'This track was not on last year\'s calendar.'),
                   loadingHeight: 220,
                   builder: (_, d) => _HistoryCard(d),
                 ),
@@ -214,7 +213,7 @@ class _Async<T> extends StatelessWidget {
     required this.future,
     required this.builder,
     this.subtitle,
-    this.empty = 'Bu veri şu an mevcut değil.',
+    this.empty,
     this.loadingHeight = 140,
   });
 
@@ -222,7 +221,7 @@ class _Async<T> extends StatelessWidget {
   final String? subtitle;
   final Future<T?> future;
   final Widget Function(BuildContext, T) builder;
-  final String empty;
+  final String? empty;
   final double loadingHeight;
 
   @override
@@ -256,8 +255,11 @@ class _Async<T> extends StatelessWidget {
                       Expanded(
                         child: Text(
                           snap.hasError
-                              ? 'Veri alınamadı. Aşağı çekerek yenileyebilirsin.'
-                              : empty,
+                              ? tx('Veri alınamadı. Aşağı çekerek yenileyebilirsin.',
+                                  'Could not load data. Pull down to refresh.')
+                              : empty ??
+                                  tx('Bu veri şu an mevcut değil.',
+                                      'This data is not available right now.'),
                           style: _t(ctx, 14, color: _sec(ctx), h: 1.35),
                         ),
                       ),
@@ -397,8 +399,10 @@ class _Hero extends StatelessWidget {
           return _Card(
             child: Text(
               snap.hasError
-                  ? 'Takvim alınamadı. Aşağı çekerek yenile.'
-                  : 'Yeni sezon takvimi henüz yayınlanmadı.',
+                  ? tx('Takvim alınamadı. Aşağı çekerek yenile.',
+                      'Could not load the calendar. Pull down to refresh.')
+                  : tx('Yeni sezon takvimi henüz yayınlanmadı.',
+                      'The new season calendar has not been published yet.'),
               style: _t(ctx, 15, color: _sec(ctx)),
             ),
           );
@@ -453,14 +457,14 @@ class _HeroCardState extends State<_HeroCard> {
         return _Target(live ? s.end : s.start, sessionNameTr(s.name), live);
       }
     }
-    return _Target(widget.meeting.start, 'Hafta sonu', false);
+    return _Target(widget.meeting.start, tx('Hafta sonu', 'Weekend'), false);
   }
 
   String _range() {
     final s = widget.meeting.start.toLocal();
     final e = widget.meeting.end.toLocal();
-    if (s.month == e.month) return '${s.day}–${e.day} ${_months[s.month - 1]}';
-    return '${s.day} ${_months[s.month - 1]} – ${e.day} ${_months[e.month - 1]}';
+    if (s.month == e.month) return '${s.day}–${e.day} ${shortMonths[s.month - 1]}';
+    return '${s.day} ${shortMonths[s.month - 1]} – ${e.day} ${shortMonths[e.month - 1]}';
   }
 
   @override
@@ -486,7 +490,7 @@ class _HeroCardState extends State<_HeroCard> {
         children: [
           Row(children: [
             Expanded(
-              child: Text(started ? 'Bu hafta sonu' : 'Sıradaki yarış',
+              child: Text(started ? tx('Bu hafta sonu', 'This weekend') : tx('Sıradaki yarış', 'Next race'),
                   style: _t(context, 13,
                       w: FontWeight.w600, color: accentOf(context))),
             ),
@@ -530,18 +534,18 @@ class _HeroCardState extends State<_HeroCard> {
             Expanded(
               child: Text(
                 live
-                    ? '${t.label} sürüyor, bitmesine'
-                    : '${t.label} başlamasına',
+                    ? tx('${t.label} sürüyor, bitmesine', '${t.label} is on, ends in')
+                    : tx('${t.label} başlamasına', '${t.label} starts in'),
                 style: _t(context, 13, color: _sec(context)),
               ),
             ),
           ]),
           const SizedBox(height: 6),
           Row(children: [
-            _CountUnit(d, 'gün'),
-            _CountUnit(h, 'saat'),
-            _CountUnit(mi, 'dakika'),
-            _CountUnit(s, 'saniye'),
+            _CountUnit(d, tx('gün', 'days')),
+            _CountUnit(h, tx('saat', 'hours')),
+            _CountUnit(mi, tx('dakika', 'minutes')),
+            _CountUnit(s, tx('saniye', 'seconds')),
           ]),
         ],
       ),
@@ -588,7 +592,7 @@ class _PredictionCard extends StatelessWidget {
             const SizedBox(width: 14),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('EN YÜKSEK SKOR',
+                Text(tx('EN YÜKSEK SKOR', 'TOP SCORE'),
                     style: _t(context, 11,
                         w: FontWeight.w700, color: accentOf(context), ls: 0.8)),
                 const SizedBox(height: 3),
@@ -603,19 +607,19 @@ class _PredictionCard extends StatelessWidget {
               ]),
             ),
             Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-              Text('%${(lead.prob * 100).round()}',
+              Text(percentText('${(lead.prob * 100).round()}'),
                   style: _t(context, 30,
                       w: FontWeight.w800, color: lead.driver.color, ls: -0.8)),
-              Text('model skoru', style: _t(context, 11, color: _sec(context))),
+              Text(tx('model skoru', 'model score'), style: _t(context, 11, color: _sec(context))),
             ]),
           ]),
           const SizedBox(height: 16),
           Row(children: [
             Expanded(child: _Meter('Form', lead.form, lead.driver.color)),
             const SizedBox(width: 12),
-            Expanded(child: _Meter('Şampiyona', lead.champ, lead.driver.color)),
+            Expanded(child: _Meter(tx('Şampiyona', 'Championship'), lead.champ, lead.driver.color)),
             const SizedBox(width: 12),
-            Expanded(child: _Meter('Pist geçmişi', lead.track, lead.driver.color)),
+            Expanded(child: _Meter(tx('Pist geçmişi', 'Track history'), lead.track, lead.driver.color)),
           ]),
           const SizedBox(height: 16),
           const _Hairline(),
@@ -651,7 +655,7 @@ class _PredictionCard extends StatelessWidget {
                 const SizedBox(width: 10),
                 SizedBox(
                   width: 38,
-                  child: Text('%${(items[i].prob * 100).round()}',
+                  child: Text(percentText('${(items[i].prob * 100).round()}'),
                       textAlign: TextAlign.right,
                       style: _t(context, 14, w: FontWeight.w700)),
                 ),
@@ -661,7 +665,8 @@ class _PredictionCard extends StatelessWidget {
           ],
           const SizedBox(height: 6),
           Text(
-            'Skor; son 3 yarış formu, şampiyona puanı ve bu pistteki geçen yıl sonucundan hesaplanır. Bahis oranı değildir.',
+            tx('Skor; son 3 yarış formu, şampiyona puanı ve bu pistteki geçen yıl sonucundan hesaplanır. Bahis oranı değildir.',
+                'The score is based on form over the last 3 races, championship points and last year\'s result at this track. It is not a betting odd.'),
             style: _t(context, 11.5, color: _sec(context), h: 1.35),
           ),
         ],
@@ -704,10 +709,10 @@ class _CommentaryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final items = <List<dynamic>>[
-      [CupertinoIcons.sparkles, CupertinoColors.systemPurple, 'Genel Bakış', c.overview],
-      [CupertinoIcons.timer, CupertinoColors.systemOrange, 'Strateji & Lastik', c.strategy],
-      [CupertinoIcons.person_2_fill, CupertinoColors.systemBlue, 'İzlenecek Çekişme', c.battle],
-      [CupertinoIcons.exclamationmark_triangle_fill, CupertinoColors.systemRed, 'Risk Faktörü', c.risk],
+      [CupertinoIcons.sparkles, CupertinoColors.systemPurple, tx('Genel Bakış', 'Overview'), c.overview],
+      [CupertinoIcons.timer, CupertinoColors.systemOrange, tx('Strateji & Lastik', 'Strategy & Tyres'), c.strategy],
+      [CupertinoIcons.person_2_fill, CupertinoColors.systemBlue, tx('İzlenecek Çekişme', 'Battle to Watch'), c.battle],
+      [CupertinoIcons.exclamationmark_triangle_fill, CupertinoColors.systemRed, tx('Risk Faktörü', 'Risk Factor'), c.risk],
     ].where((e) => (e[3] as String).trim().isNotEmpty).toList();
 
     return _Card(
@@ -780,7 +785,7 @@ class _SessionRow extends StatelessWidget {
         SizedBox(
           width: 44,
           child: Column(children: [
-            Text(_days[st.weekday - 1].toUpperCase(),
+            Text(shortDays[st.weekday - 1].toUpperCase(),
                 style: _t(context, 10.5,
                     w: FontWeight.w700, color: isRace ? accentOf(context) : _sec(context), ls: 0.6)),
             Text('${st.day}',
@@ -806,7 +811,7 @@ class _SessionRow extends StatelessWidget {
               color: accentOf(context),
               borderRadius: BorderRadius.circular(10),
             ),
-            child: const Text('CANLI',
+            child: Text(tx('CANLI', 'LIVE'),
                 style: TextStyle(
                     color: CupertinoColors.white,
                     fontSize: 11,
@@ -851,7 +856,8 @@ class _RecapCard extends StatelessWidget {
               Text(r.meeting.name,
                   style: _t(context, 17, w: FontWeight.w700, ls: -0.2)),
               Text(
-                  '${_days[date.weekday - 1]} ${date.day} ${_months[date.month - 1]} · ${classified.isEmpty ? 0 : classified.first.laps} tur',
+                  tx('${shortDays[date.weekday - 1]} ${date.day} ${shortMonths[date.month - 1]} · ${classified.isEmpty ? 0 : classified.first.laps} tur',
+                      '${shortDays[date.weekday - 1]} ${date.day} ${shortMonths[date.month - 1]} · ${classified.isEmpty ? 0 : classified.first.laps} laps'),
                   style: _t(context, 12.5, color: _sec(context))),
             ]),
           ),
@@ -877,7 +883,8 @@ class _RecapCard extends StatelessWidget {
               const Icon(CupertinoIcons.exclamationmark_circle,
                   size: 16, color: CupertinoColors.systemOrange),
               const SizedBox(width: 8),
-              Text('$outCount pilot yarışı tamamlayamadı',
+              Text(tx('$outCount pilot yarışı tamamlayamadı',
+                  '$outCount drivers did not finish'),
                   style: _t(context, 13, color: _sec(context))),
             ]),
           ),
@@ -897,7 +904,7 @@ class _PodiumColumn extends StatelessWidget {
   Widget build(BuildContext context) {
     final d = driverOf(r.drivers, row.driver);
     final sub = rank == 1
-        ? (row.time != null ? formatRaceTime(row.time!) : 'Kazanan')
+        ? (row.time != null ? formatRaceTime(row.time!) : tx('Kazanan', 'Winner'))
         : (row.gap.isEmpty ? '—' : row.gap);
     return Column(children: [
       _Avatar(d, size: rank == 1 ? 62 : 52),
@@ -1146,8 +1153,8 @@ class _StintCard extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.only(left: 42, right: 34, top: 2),
           child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-            Text('Tur 1', style: _t(context, 10.5, color: _sec(context))),
-            Text('Tur ${d.totalLaps}', style: _t(context, 10.5, color: _sec(context))),
+            Text(tx('Tur 1', 'Lap 1'), style: _t(context, 10.5, color: _sec(context))),
+            Text(tx('Tur ${d.totalLaps}', 'Lap ${d.totalLaps}'), style: _t(context, 10.5, color: _sec(context))),
           ]),
         ),
         const SizedBox(height: 14),
@@ -1170,7 +1177,7 @@ class _StintCard extends StatelessWidget {
                 ),
                 const SizedBox(width: 6),
                 Text(
-                    '${_compoundTr(e.key)} %${totalUse == 0 ? 0 : (e.value * 100 / totalUse).round()}',
+                    '${_compoundTr(e.key)} ${percentText('${totalUse == 0 ? 0 : (e.value * 100 / totalUse).round()}')}',
                     style: _t(context, 12.5, w: FontWeight.w600)),
               ]),
             ),
@@ -1178,7 +1185,8 @@ class _StintCard extends StatelessWidget {
         const SizedBox(height: 4),
         Padding(
           padding: const EdgeInsets.only(top: 8),
-          child: Text('"2x" = pit stop sayısı. Yüzdeler tüm pilotların tur dağılımıdır.',
+          child: Text(tx('"2x" = pit stop sayısı. Yüzdeler tüm pilotların tur dağılımıdır.',
+              '"2x" = number of pit stops. Percentages show the share of laps for all drivers.'),
               style: _t(context, 11.5, color: _sec(context))),
         ),
       ]),
@@ -1192,19 +1200,24 @@ String _weatherInsight(WeatherSummary w) {
   final parts = <String>[];
   if (w.track != null && w.air != null) {
     final diff = (w.track! - w.air!).round();
-    parts.add('Asfalt havadan $diff°C daha sıcaktı.');
+    parts.add(tx('Asfalt havadan $diff°C daha sıcaktı.',
+        'The track was $diff°C warmer than the air.'));
   }
   if (w.track != null) {
     if (w.track! >= 45) {
-      parts.add('Yüksek pist sıcaklığı lastik aşınmasını ve aşırı ısınmayı artırır.');
+      parts.add(tx('Yüksek pist sıcaklığı lastik aşınmasını ve aşırı ısınmayı artırır.',
+          'High track temperature increases tyre wear and overheating.'));
     } else if (w.track! < 28) {
-      parts.add('Düşük sıcaklık lastikleri çalışma aralığına getirmeyi zorlaştırır.');
+      parts.add(tx('Düşük sıcaklık lastikleri çalışma aralığına getirmeyi zorlaştırır.',
+          'Low temperature makes it harder to get tyres into their working range.'));
     } else {
-      parts.add('Pist sıcaklığı lastikler için dengeli bir aralıktaydı.');
+      parts.add(tx('Pist sıcaklığı lastikler için dengeli bir aralıktaydı.',
+          'Track temperature was in a balanced range for the tyres.'));
     }
   }
   if (w.rain) {
-    parts.add('Yarış sırasında yağmur kaydedildi; strateji dalgalanmaya açıktı.');
+    parts.add(tx('Yarış sırasında yağmur kaydedildi; strateji dalgalanmaya açıktı.',
+        'Rain was recorded during the race, leaving strategy wide open.'));
   }
   return parts.join(' ');
 }
@@ -1221,18 +1234,18 @@ class _WeatherCard extends StatelessWidget {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           _Stat(CupertinoIcons.thermometer, CupertinoColors.systemBlue,
-              v(s.air, '°C'), 'Hava'),
+              v(s.air, '°C'), tx('Hava', 'Air')),
           const SizedBox(width: 10),
           _Stat(CupertinoIcons.flame_fill, CupertinoColors.systemOrange,
-              v(s.track, '°C'), 'Pist'),
+              v(s.track, '°C'), tx('Pist', 'Track')),
         ]),
         const SizedBox(height: 10),
         Row(children: [
           _Stat(CupertinoIcons.drop_fill, CupertinoColors.systemTeal,
-              v(s.humidity, '%'), 'Nem'),
+              v(s.humidity, '%'), tx('Nem', 'Humidity')),
           const SizedBox(width: 10),
           _Stat(CupertinoIcons.wind, CupertinoColors.systemIndigo,
-              s.wind == null ? '–' : '${(s.wind! * 3.6).round()} km/s', 'Rüzgar'),
+              s.wind == null ? '–' : '${(s.wind! * 3.6).round()} ${tx('km/sa', 'km/h')}', tx('Rüzgar', 'Wind')),
         ]),
         const SizedBox(height: 14),
         Row(children: [
@@ -1241,7 +1254,7 @@ class _WeatherCard extends StatelessWidget {
               s.rain ? CupertinoColors.systemBlue : CupertinoColors.systemYellow,
               size: 28),
           const SizedBox(width: 10),
-          Text(s.rain ? 'Yağmur kaydedildi' : 'Kuru yarış',
+          Text(s.rain ? tx('Yağmur kaydedildi', 'Rain recorded') : tx('Kuru yarış', 'Dry race'),
               style: _t(context, 15, w: FontWeight.w600)),
         ]),
         if (_weatherInsight(s).isNotEmpty) ...[
@@ -1250,7 +1263,8 @@ class _WeatherCard extends StatelessWidget {
               style: _t(context, 13.5, color: _sec(context), h: 1.4)),
         ],
         const SizedBox(height: 8),
-        Text('${w.meeting.circuit} · yarış boyunca ortalama değerler',
+        Text(tx('${w.meeting.circuit} · yarış boyunca ortalama değerler',
+            '${w.meeting.circuit} · averages over the race'),
             style: _t(context, 11.5, color: _sec(context))),
       ]),
     );
@@ -1429,7 +1443,8 @@ class _StandingsCard extends StatelessWidget {
                   if (i > 0) ...[
                     const SizedBox(height: 4),
                     Text(
-                        'Lider ile fark: ${(leader - rows[i].points).toStringAsFixed(0)} puan',
+                        tx('Lider ile fark: ${(leader - rows[i].points).toStringAsFixed(0)} puan',
+                            'Gap to leader: ${(leader - rows[i].points).toStringAsFixed(0)} pts'),
                         style: _t(context, 11, color: _sec(context))),
                   ],
                 ]),
@@ -1501,11 +1516,11 @@ class _HistoryCard extends StatelessWidget {
         if (h.winnerStints.isNotEmpty) ...[
           Row(children: [
             Expanded(
-              child: Text('${wd.lastName} · kazanan strateji',
+              child: Text(tx('${wd.lastName} · kazanan strateji', '${wd.lastName} · winning strategy'),
                   style: _t(context, 13.5, w: FontWeight.w600)),
             ),
             if (stops != null)
-              Text('$stops pit stop',
+              Text(tx('$stops pit stop', '$stops ${stops == 1 ? 'pit stop' : 'pit stops'}'),
                   style: _t(context, 13, color: _sec(context))),
           ]),
           const SizedBox(height: 8),
@@ -1514,13 +1529,15 @@ class _HistoryCard extends StatelessWidget {
         ],
         if (h.weather != null)
           Wrap(spacing: 8, runSpacing: 8, children: [
-            _InfoChip(CupertinoIcons.thermometer, 'Hava ${h.weather!.air?.round() ?? '–'}°C'),
-            _InfoChip(CupertinoIcons.flame_fill, 'Pist ${h.weather!.track?.round() ?? '–'}°C'),
+            _InfoChip(CupertinoIcons.thermometer, tx('Hava ${h.weather!.air?.round() ?? '–'}°C',
+                'Air ${h.weather!.air?.round() ?? '–'}°C')),
+            _InfoChip(CupertinoIcons.flame_fill, tx('Pist ${h.weather!.track?.round() ?? '–'}°C',
+                'Track ${h.weather!.track?.round() ?? '–'}°C')),
             _InfoChip(
                 h.weather!.rain
                     ? CupertinoIcons.cloud_rain_fill
                     : CupertinoIcons.sun_max_fill,
-                h.weather!.rain ? 'Yağmurlu' : 'Kuru'),
+                h.weather!.rain ? tx('Yağmurlu', 'Wet') : tx('Kuru', 'Dry')),
           ]),
       ]),
     );
@@ -1556,7 +1573,8 @@ class _Footer extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(top: 28),
       child: Text(
-        'Veriler OpenF1 üzerinden alınır. Tahminler istatistikseldir ve kesin sonuç garantisi vermez.',
+        tx('Veriler OpenF1 üzerinden alınır. Tahminler istatistikseldir ve kesin sonuç garantisi vermez.',
+            'Data comes from OpenF1. Predictions are statistical and do not guarantee any result.'),
         textAlign: TextAlign.center,
         style: _t(context, 11.5, color: _sec(context), h: 1.4),
       ),

@@ -15,6 +15,7 @@ import '../../services/dashboard_service.dart';
 import '../../services/rss_service.dart';
 import '../../widgets/app_image.dart';
 import 'news_detail_view.dart';
+import '../../core/lang.dart';
 
 // Feed metadata öğesi (Şehir veya Manuel)
 class FeedSource {
@@ -74,7 +75,7 @@ class _CustomFeedViewState extends State<CustomFeedView> {
     // Şehir kaynaklarını ekle
     for (var c in cityList) {
       aggregated.add(FeedSource(
-        title: c['name'] ?? 'Yerel Kaynak',
+        title: c['name'] ?? tx('Yerel Kaynak', 'Local Source'),
         url: c['url']!,
         isCityFeed: true,
       ));
@@ -82,7 +83,7 @@ class _CustomFeedViewState extends State<CustomFeedView> {
 
     // 2. Kullanıcının manuel eklediklerini ekle
     for (var url in manualUrls) {
-      final host = Uri.tryParse(url)?.host.replaceFirst('www.', '') ?? 'Özel Akış';
+      final host = Uri.tryParse(url)?.host.replaceFirst('www.', '') ?? tx('Özel Akış', 'Custom Feed');
       aggregated.add(FeedSource(
         title: host,
         url: url,
@@ -168,7 +169,7 @@ class _CustomFeedViewState extends State<CustomFeedView> {
         final List<NewsItem> parsedList = [];
 
         for (var node in nodes) {
-          final title = node.findElements('title').firstOrNull?.innerText ?? 'Başlıksız';
+          final title = node.findElements('title').firstOrNull?.innerText ?? tx('Başlıksız', 'Untitled');
 
           String link = '';
           final linkNode = node.findElements('link').firstOrNull;
@@ -230,7 +231,8 @@ class _CustomFeedViewState extends State<CustomFeedView> {
           });
         }
       } else {
-        throw Exception('Sunucu yanıt vermedi (Kod: ${res.statusCode})');
+        throw Exception(tx('Sunucu yanıt vermedi (Kod: ${res.statusCode})',
+            'The server did not respond (code ${res.statusCode})'));
       }
     } catch (_) {
       if (mounted && _selectedFeedUrl == url) {
@@ -238,7 +240,8 @@ class _CustomFeedViewState extends State<CustomFeedView> {
           _customNews = [];
           _isLoadingNews = false;
           _errorMessage =
-              'Akış yüklenemedi. Adresi ve internet bağlantınızı kontrol edin.';
+              tx('Akış yüklenemedi. Adresi ve internet bağlantınızı kontrol edin.',
+                  'Could not load the feed. Check the address and your internet connection.');
         });
       }
     }
@@ -249,7 +252,7 @@ class _CustomFeedViewState extends State<CustomFeedView> {
     showCupertinoDialog(
       context: context,
       builder: (ctx) => CupertinoAlertDialog(
-        title: const Text('Yeni RSS Akışı Ekle'),
+        title: Text(tx('Yeni RSS Akışı Ekle', 'Add RSS Feed')),
         content: Padding(
           padding: const EdgeInsets.only(top: 12.0),
           child: CupertinoTextField(
@@ -264,7 +267,7 @@ class _CustomFeedViewState extends State<CustomFeedView> {
           CupertinoDialogAction(
             isDestructiveAction: true,
             onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Vazgeç'),
+            child: Text(tx('Vazgeç', 'Cancel')),
           ),
           CupertinoDialogAction(
             isDefaultAction: true,
@@ -275,7 +278,7 @@ class _CustomFeedViewState extends State<CustomFeedView> {
                 _addFeed(inputUrl);
               }
             },
-            child: const Text('Ekle'),
+            child: Text(tx('Ekle', 'Add')),
           ),
         ],
       ),
@@ -286,8 +289,8 @@ class _CustomFeedViewState extends State<CustomFeedView> {
   Widget build(BuildContext context) {
     return CupertinoPageScaffold(
       navigationBar: CupertinoNavigationBar(
-        middle: const Text('Özel & Yerel Akış'),
-        previousPageTitle: 'Geri',
+        middle: Text(tx('Özel & Yerel Akış', 'Custom & Local Feed')),
+        previousPageTitle: tx('Geri', 'Back'),
         trailing: CupertinoButton(
           padding: EdgeInsets.zero,
           onPressed: _showAddFeedDialog,
@@ -309,9 +312,9 @@ class _CustomFeedViewState extends State<CustomFeedView> {
                 child: Center(child: CupertinoActivityIndicator(radius: 14)),
               )
             else if (_allFeeds.isEmpty)
-              const SliverFillRemaining(
+              SliverFillRemaining(
                 hasScrollBody: false,
-                child: Center(child: Text('Akış kaynağı bulunamadı.')),
+                child: Center(child: Text(tx('Akış kaynağı bulunamadı.', 'No feed source found.'))),
               )
             else if (_errorMessage != null)
                 SliverFillRemaining(
@@ -332,7 +335,7 @@ class _CustomFeedViewState extends State<CustomFeedView> {
                     hasScrollBody: false,
                     child: Center(
                       child: Text(
-                        'Bu akışta henüz haber bulunamadı.',
+                        tx('Bu akışta henüz haber bulunamadı.', 'No news in this feed yet.'),
                         style: TextStyle(color: CupertinoColors.secondaryLabel.resolveFrom(context)),
                       ),
                     ),
@@ -361,7 +364,7 @@ class _CustomFeedViewState extends State<CustomFeedView> {
                     Icon(CupertinoIcons.location_fill, size: 18, color: accentOf(context)),
                     const SizedBox(width: 6),
                     Text(
-                      _weather?.cityName ?? 'Hava durumu yok',
+                      _weather?.cityName ?? tx('Hava durumu yok', 'No weather'),
                       style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                     ),
                   ],
@@ -427,12 +430,12 @@ class _CustomFeedViewState extends State<CustomFeedView> {
                             Navigator.of(ctx).pop();
                             _deleteFeed(feed.url);
                           },
-                          child: const Text('Bu Akışı Kaldır'),
+                          child: Text(tx('Bu Akışı Kaldır', 'Remove This Feed')),
                         ),
                       ],
                       cancelButton: CupertinoActionSheetAction(
                         onPressed: () => Navigator.of(ctx).pop(),
-                        child: const Text('Vazgeç'),
+                        child: Text(tx('Vazgeç', 'Cancel')),
                       ),
                     ),
                   );

@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../core/lang.dart';
 
 import '../core/theme/accent.dart';
 
@@ -13,9 +14,10 @@ enum AppTextSize {
   large('Büyük', 1.1),
   xlarge('En Büyük', 1.2);
 
-  final String label;
+  final String _label;
   final double factor;
-  const AppTextSize(this.label, this.factor);
+  const AppTextSize(this._label, this.factor);
+  String get label => tl(_label);
 }
 
 /// Uygulamanın açıldığı sekme; sıra alt barla aynıdır.
@@ -24,8 +26,9 @@ enum AppStartTab {
   standings('Sıralama'),
   ai('Eureka YZ');
 
-  final String label;
-  const AppStartTab(this.label);
+  final String _label;
+  const AppStartTab(this._label);
+  String get label => tl(_label);
 }
 
 /// Profil ve ayar verilerini tutan, diske kaydeden basit store.
@@ -39,7 +42,7 @@ class ProfileStore extends ChangeNotifier {
   static const _kDriver = 'profile.driver';
   static const _kCircuit = 'profile.circuit';
   static const _kRaceNotif = 'settings.raceNotifications';
-  static const _kLiveEvents = 'settings.liveTrackEvents';
+  static const _kResultNotif = 'settings.resultNotifications';
   static const _kThemeMode = 'settings.themeMode';
   static const _kAutoUpdate = 'settings.autoUpdateCheck';
   static const _kAccent = 'settings.accent';
@@ -47,6 +50,7 @@ class ProfileStore extends ChangeNotifier {
   static const _kStartTab = 'settings.startTab';
   static const _kHaptics = 'settings.haptics';
   static const _kReduceTransparency = 'settings.reduceTransparency';
+  static const _kLanguage = 'settings.language';
   static const _kFahrenheit = 'settings.fahrenheit';
 
   String name = 'Mete';
@@ -54,11 +58,12 @@ class ProfileStore extends ChangeNotifier {
   String favoriteDriver = 'Charles Leclerc';
   String favoriteCircuit = 'İstanbul Park';
   bool raceNotifications = true;
-  bool liveTrackEvents = true;
+  bool resultNotifications = true;
   AppThemeMode themeMode = AppThemeMode.system;
   AppAccent accent = AppAccent.red;
   AppTextSize textSize = AppTextSize.normal;
   AppStartTab startTab = AppStartTab.news;
+  AppLanguage get language => appLanguage;
   bool haptics = true;
   bool reduceTransparency = false;
   bool fahrenheit = false;
@@ -86,7 +91,7 @@ class ProfileStore extends ChangeNotifier {
     favoriteDriver = read(_kDriver, favoriteDriver);
     favoriteCircuit = read(_kCircuit, favoriteCircuit);
     raceNotifications = read(_kRaceNotif, raceNotifications);
-    liveTrackEvents = read(_kLiveEvents, liveTrackEvents);
+    resultNotifications = read(_kResultNotif, resultNotifications);
     autoUpdateCheck = read(_kAutoUpdate, autoUpdateCheck);
     haptics = read(_kHaptics, haptics);
     reduceTransparency = read(_kReduceTransparency, reduceTransparency);
@@ -95,6 +100,7 @@ class ProfileStore extends ChangeNotifier {
     accent = AppAccent.values.asNameMap()[m[_kAccent]] ?? accent;
     textSize = AppTextSize.values.asNameMap()[m[_kTextSize]] ?? textSize;
     startTab = AppStartTab.values.asNameMap()[m[_kStartTab]] ?? startTab;
+    appLanguage = AppLanguage.values.asNameMap()[m[_kLanguage]] ?? appLanguage;
   }
 
   Map<String, dynamic> toBackup() => {
@@ -103,21 +109,22 @@ class ProfileStore extends ChangeNotifier {
         _kDriver: favoriteDriver,
         _kCircuit: favoriteCircuit,
         _kRaceNotif: raceNotifications,
-        _kLiveEvents: liveTrackEvents,
+        _kResultNotif: resultNotifications,
         _kThemeMode: themeMode.name,
         _kAutoUpdate: autoUpdateCheck,
         _kAccent: accent.name,
         _kTextSize: textSize.name,
         _kStartTab: startTab.name,
+        _kLanguage: language.name,
         _kHaptics: haptics,
         _kReduceTransparency: reduceTransparency,
         _kFahrenheit: fahrenheit,
       };
 
-  /// Yalnızca ayarlar varsayılana döner; ad ve favoriler korunur.
+  /// Yalnızca ayarlar varsayılana döner; ad, favoriler ve dil korunur.
   Future<void> resetSettings() => restoreBackup({
         _kRaceNotif: true,
-        _kLiveEvents: true,
+        _kResultNotif: true,
         _kThemeMode: AppThemeMode.system.name,
         _kAutoUpdate: true,
         _kAccent: AppAccent.red.name,
@@ -166,8 +173,8 @@ class ProfileStore extends ChangeNotifier {
 
   Future<void> setRaceNotifications(bool v) =>
       _setBool(_kRaceNotif, raceNotifications = v);
-  Future<void> setLiveTrackEvents(bool v) =>
-      _setBool(_kLiveEvents, liveTrackEvents = v);
+  Future<void> setResultNotifications(bool v) =>
+      _setBool(_kResultNotif, resultNotifications = v);
   Future<void> setAutoUpdateCheck(bool v) =>
       _setBool(_kAutoUpdate, autoUpdateCheck = v);
 
@@ -176,6 +183,8 @@ class ProfileStore extends ChangeNotifier {
       _setString(_kTextSize, (textSize = v).name);
   Future<void> setStartTab(AppStartTab v) =>
       _setString(_kStartTab, (startTab = v).name);
+  Future<void> setLanguage(AppLanguage v) =>
+      _setString(_kLanguage, (appLanguage = v).name);
   Future<void> setHaptics(bool v) => _setBool(_kHaptics, haptics = v);
   Future<void> setReduceTransparency(bool v) =>
       _setBool(_kReduceTransparency, reduceTransparency = v);

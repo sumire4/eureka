@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../widgets/liquid_glass_list.dart';
+import '../../core/lang.dart';
 
 Future<void> openLink(String url) =>
     launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
@@ -21,45 +22,50 @@ Widget _page(String title, String back, List<Widget> children) =>
 class DataSourcesView extends StatelessWidget {
   const DataSourcesView({super.key});
 
-  static const _sources = [
-    ('OpenF1', 'Seanslar, telemetri, lastik ve pit verileri', 'https://openf1.org'),
-    ('Jolpica F1', 'Puan durumu ve yarış sonuçları', 'https://github.com/jolpica/jolpica-f1'),
-    ('Open-Meteo', 'Hava durumu (CC BY 4.0)', 'https://open-meteo.com'),
-    ('Motorsport.com', 'Formula 1 haberleri', 'https://tr.motorsport.com/f1/'),
+  static List<(String, String, String)> get _sources => [
+    ('OpenF1', tx('Seanslar, telemetri, lastik ve pit verileri',
+        'Sessions, telemetry, tyre and pit data'), 'https://openf1.org'),
+    ('Jolpica F1', tx('Puan durumu ve yarış sonuçları', 'Standings and race results'), 'https://github.com/jolpica/jolpica-f1'),
+    ('Wikimedia Commons', tx('Eski pilotların fotoğrafları', 'Photos of former drivers'), 'https://commons.wikimedia.org'),
+    ('Open-Meteo', tx('Hava durumu (CC BY 4.0)', 'Weather (CC BY 4.0)'), 'https://open-meteo.com'),
+    ('Motorsport.com', tx('Formula 1 haberleri', 'Formula 1 news'), 'https://tr.motorsport.com/f1/'),
   ];
 
   @override
   Widget build(BuildContext context) =>
-      _page('Veri ve Gizlilik', 'Ayarlar', [
+      _page(tx('Veri ve Gizlilik', 'Data & Privacy'), tx('Hesap', 'Account'), [
         IosGlassSection(
-          header: 'Veri Kaynakları',
-          footer: 'Eureka bağımsız bir projedir; Formula 1, FIA veya takımlarla '
+          header: tx('Veri Kaynakları', 'Data Sources'),
+          footer: tx('Eureka bağımsız bir projedir; Formula 1, FIA veya takımlarla '
               'resmî bir bağı yoktur.',
+              'Eureka is an independent project with no official ties to Formula 1, the FIA or the teams.'),
           children: [
             for (final (name, what, url) in _sources)
               IosGlassTile(
-                icon: CupertinoIcons.link,
-                iconColor: CupertinoColors.systemBlue,
                 title: name,
                 subtitle: what,
                 onTap: () => openLink(url),
               ),
           ],
         ),
-        const IosGlassSection(
-          header: 'Gizlilik',
+        IosGlassSection(
+          header: tx('Gizlilik', 'Privacy'),
           children: [
             Padding(
               padding: EdgeInsets.all(16),
               child: Text(
-                'Profiliniz, ayarlarınız ve kaydettiğiniz haberler bu cihazda '
+                tx('Profiliniz, ayarlarınız, kaydettiğiniz haberler ve son '
+                'aramalarınız bu cihazda '
                 'tutulur; geliştiriciye gönderilmez. Uygulamada reklam veya '
                 'izleyici yoktur.\n\n'
                 'Konumunuz, izin verirseniz, bulunduğunuz ili ve pistlere '
                 'uzaklığı cihazda hesaplamak için kullanılır. Hava durumu için '
                 'Open-Meteo\'ya yaklaşık 1 km\'ye yuvarlanmış konum gönderilir.\n\n'
+                'Bildirimler yarış takvimine göre telefonda kurulur; bildirim '
+                'sunucusu yoktur.\n\n'
                 'Gemini\'yi açarsanız haber metni ve yarış verileri, kendi '
                 'anahtarınızla Google\'a gönderilir.',
+                'Your profile, settings, saved news and recent searches stay on this device and are not sent to the developer. The app has no ads or trackers.\n\nIf you allow it, your location is used on the device to find your city and the distance to circuits. For the weather, a location rounded to about 1 km is sent to Open-Meteo.\n\nNotifications are scheduled on the phone from the race calendar; there is no notification server.\n\nIf you turn on Gemini, news text and race data are sent to Google with your own key.'),
                 style: TextStyle(fontSize: 14.5, height: 1.4),
               ),
             ),
@@ -95,8 +101,8 @@ class _LicensesViewState extends State<LicensesView> {
   Widget build(BuildContext context) {
     final separator = CupertinoColors.separator.resolveFrom(context);
     return CupertinoPageScaffold(
-      navigationBar: const CupertinoNavigationBar(
-          middle: Text('Açık Kaynak Lisansları'), previousPageTitle: 'Ayarlar'),
+      navigationBar: CupertinoNavigationBar(
+          middle: Text(tx('Açık Kaynak Lisansları', 'Open Source Licences')), previousPageTitle: tx('Ayarlar', 'Settings')),
       child: FutureBuilder(
         future: _licenses,
         builder: (context, snap) {
@@ -133,7 +139,7 @@ class _LicenseText extends StatelessWidget {
   @override
   Widget build(BuildContext context) => CupertinoPageScaffold(
         navigationBar: CupertinoNavigationBar(
-            middle: Text(name), previousPageTitle: 'Lisanslar'),
+            middle: Text(name), previousPageTitle: tx('Lisanslar', 'Licences')),
         child: ListView.builder(
           physics: const BouncingScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 48),

@@ -7,6 +7,7 @@ import '../../widgets/app_image.dart';
 import '../ai/race_analysis_data.dart' show OpenF1;
 import 'detail_widgets.dart';
 import 'season_widgets.dart';
+import '../../core/lang.dart';
 
 /// Aracın künyesi, 2026 kuralları ve son yarıştaki en hızlı anı.
 class CarDetailView extends StatefulWidget {
@@ -48,9 +49,9 @@ class _CarDetailViewState extends State<CarDetailView> {
       final top = rows
           .reduce((a, b) => value(b, 'speed') > value(a, 'speed') ? b : a);
       return [
-        ('${value(top, 'speed')}', 'Hız (km/sa)'),
-        ('${value(top, 'rpm')}', 'Motor devri'),
-        ('${value(top, 'n_gear')}', 'Vites'),
+        ('${value(top, 'speed')}', tx('Hız (km/sa)', 'Speed (km/h)')),
+        ('${value(top, 'rpm')}', tx('Motor devri', 'Engine rpm')),
+        ('${value(top, 'n_gear')}', tx('Vites', 'Gear')),
       ];
     }
     return null;
@@ -62,7 +63,7 @@ class _CarDetailViewState extends State<CarDetailView> {
     return CupertinoPageScaffold(
       navigationBar: CupertinoNavigationBar(
         middle: Text(team.car),
-        previousPageTitle: 'Geri',
+        previousPageTitle: tx('Geri', 'Back'),
       ),
       child: SafeArea(
         bottom: false,
@@ -103,22 +104,22 @@ class _CarDetailViewState extends State<CarDetailView> {
               ),
             ),
             SeasonSection(
-              title: 'Son Yarıştaki En Hızlı Anı',
+              title: tx('Son Yarıştaki En Hızlı Anı', 'Fastest Moment of the Last Race'),
               future: _telemetry,
               loadingHeight: 78,
               builder: (_, stats) => StatGrid(stats),
             ),
-            InfoCard(title: 'Araç', rows: [
-              ('Şasi', team.car),
-              ('Güç ünitesi', team.powerUnit),
+            InfoCard(title: tx('Araç', 'Car'), rows: [
+              (tx('Şasi', 'Chassis'), team.car),
+              (tx('Güç ünitesi', 'Power unit'), team.powerUnit),
             ]),
-            const InfoCard(title: '2026 Teknik Kuralları', rows: [
-              ('Motor', '1.6 litre V6 turbo hibrit'),
-              ('Elektrik gücü', '350 kW (MGU-K)'),
-              ('Vites', '8 ileri, 1 geri'),
-              ('En az ağırlık', '724 kg + lastikler'),
-              ('Aerodinamik', 'Hareketli ön ve arka kanat'),
-              ('Yakıt', '%100 sürdürülebilir'),
+            InfoCard(title: tx('2026 Teknik Kuralları', '2026 Technical Rules'), rows: [
+              (tx('Motor', 'Engine'), tx('1.6 litre V6 turbo hibrit', '1.6-litre V6 turbo hybrid')),
+              (tx('Elektrik gücü', 'Electric power'), '350 kW (MGU-K)'),
+              (tx('Vites', 'Gear'), tx('8 ileri, 1 geri', '8 forward, 1 reverse')),
+              (tx('En az ağırlık', 'Minimum weight'), tx('724 kg + lastikler', '724 kg + tyres')),
+              (tx('Aerodinamik', 'Aerodynamics'), tx('Hareketli ön ve arka kanat', 'Movable front and rear wings')),
+              (tx('Yakıt', 'Fuel'), tx('%100 sürdürülebilir', '100% sustainable')),
             ]),
           ],
         ),

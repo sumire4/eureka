@@ -1,8 +1,10 @@
+<img src="logo/eureka.png" width="88" alt="Eureka logo"/>
+
 # Eureka
 
-A Formula 1 companion app for Android and iOS, built with Flutter. The app's interface is in Turkish.
+A Formula 1 companion app for Android and iOS, built with Flutter. The interface is available in Turkish (default) and English; news stays in Turkish.
 
-Eureka brings F1 news, championship standings, season statistics for every driver and team, and a statistical race prediction together in one place. Optional AI summaries are off by default and use your own Gemini API key.
+Eureka brings F1 news, championship standings, season statistics, a statistical race prediction and searchable profiles of drivers, teams and circuits, past and present, together in one place. Optional AI summaries are off by default and use your own Gemini API key.
 
 <p align="center">
   <img src="screenshots/1_news.jpg" width="19%" alt="News"/>
@@ -16,11 +18,13 @@ Eureka brings F1 news, championship standings, season statistics for every drive
 
 Eureka has no accounts, ads or analytics, and the developer receives none of your data.
 
-**Stored on your device.** Your profile, settings, saved articles and custom feeds stay on the device. If system backup (Google or iCloud) is turned on, they are included in your own backup. You can also export them to a file yourself.
+**Stored on your device.** Your profile, settings, saved articles, custom feeds and recent searches stay on the device. If system backup (Google or iCloud) is turned on, they are included in your own backup. You can also export them to a file yourself.
 
 **Gemini API key.** The key is kept in the device's secure storage (Keychain or Keystore) and is never included in backups or exports. No API keys ship with the app.
 
 **Location (optional).** Used only while the app is open, to find your city for weather and local news and to show your distance to circuits. The city and distances are worked out on the device. Coordinates sent for the weather forecast are rounded to about 1 km. Without permission, the app uses a default city.
+
+**Notifications (optional).** Race reminders and race-finished alerts are scheduled on the device from the public calendar. There is no push server, and permission is asked only when you turn them on.
 
 **Services the app connects to.** Like any website you visit, these can see your IP address.
 
@@ -29,7 +33,7 @@ Eureka has no accounts, ads or analytics, and the developer receives none of you
 | [OpenF1](https://openf1.org), [Jolpica](https://github.com/jolpica/jolpica-f1) | Race data and standings | Nothing personal |
 | [Open-Meteo](https://open-meteo.com) | Weather | Approximate location |
 | News sites | Feeds and articles | Articles open in a built-in browser, so the site may set cookies |
-| Image hosts | Photos, flags and circuit maps | Nothing personal |
+| Image hosts (including Wikimedia) | Photos, flags and circuit maps | Nothing personal |
 | GitHub | Update checks (can be turned off) | Nothing personal |
 | Google Gemini | AI summaries, only if you turn them on | Article text and race data, with your own key |
 

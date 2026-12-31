@@ -5,6 +5,7 @@ import 'package:eureka/views/news/circuit_coordinates.dart';
 
 import '../../core/theme/accent.dart';
 import '../../core/theme/app_surface.dart';
+import '../../core/lang.dart';
 
 class CircuitNavigationCard extends StatefulWidget {
   final String circuitName;
@@ -51,7 +52,8 @@ class _CircuitNavigationCardState extends State<CircuitNavigationCard> {
 
     try {
       if (!await Geolocator.isLocationServiceEnabled()) {
-        throw 'Konum servisleri kapalı. Ayarlardan açabilirsiniz.';
+        throw tx('Konum servisleri kapalı. Ayarlardan açabilirsiniz.',
+            'Location services are off. You can turn them on in Settings.');
       }
 
       var permission = await Geolocator.checkPermission();
@@ -59,15 +61,16 @@ class _CircuitNavigationCardState extends State<CircuitNavigationCard> {
         permission = await Geolocator.requestPermission();
       }
       if (permission == LocationPermission.denied) {
-        throw 'Konum izni verilmedi.';
+        throw tx('Konum izni verilmedi.', 'Location permission was not granted.');
       }
       if (permission == LocationPermission.deniedForever) {
         _needsSettings = true;
-        throw 'Konum izni kapalı. Ayarlardan izin verebilirsiniz.';
+        throw tx('Konum izni kapalı. Ayarlardan izin verebilirsiniz.',
+            'Location permission is off. You can allow it in Settings.');
       }
 
       final dest = await _resolveDestination();
-      if (dest == null) throw 'Pist konumu bulunamadı.';
+      if (dest == null) throw tx('Pist konumu bulunamadı.', 'Circuit location not found.');
 
       final pos = await Geolocator.getCurrentPosition(
         locationSettings: const LocationSettings(
@@ -87,7 +90,8 @@ class _CircuitNavigationCardState extends State<CircuitNavigationCard> {
       setState(() => _distanceMeters = meters);
     } catch (e) {
       if (!mounted) return;
-      setState(() => _error = e is String ? e : 'Konum alınamadı, tekrar deneyin.');
+      setState(() => _error = e is String ? e : tx('Konum alınamadı, tekrar deneyin.',
+          'Could not get your location. Try again.'));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -97,7 +101,7 @@ class _CircuitNavigationCardState extends State<CircuitNavigationCard> {
     final dest = await _resolveDestination();
     if (!mounted) return;
     if (dest == null) {
-      setState(() => _error = 'Pist konumu bulunamadı.');
+      setState(() => _error = tx('Pist konumu bulunamadı.', 'Circuit location not found.'));
       return;
     }
 
@@ -115,14 +119,15 @@ class _CircuitNavigationCardState extends State<CircuitNavigationCard> {
       context: context,
       builder: (ctx) => CupertinoActionSheet(
         title: Text(widget.circuitName),
-        message: const Text('Yol tarifi için bir harita uygulaması seçin'),
+        message: Text(tx('Yol tarifi için bir harita uygulaması seçin',
+            'Choose a maps app for directions')),
         actions: [
           CupertinoActionSheetAction(
             onPressed: () {
               Navigator.pop(ctx);
               launchUrl(apple, mode: LaunchMode.externalApplication);
             },
-            child: const Text('Apple Haritalar'),
+            child: Text(tx('Apple Haritalar', 'Apple Maps')),
           ),
           CupertinoActionSheetAction(
             onPressed: () {
@@ -135,7 +140,7 @@ class _CircuitNavigationCardState extends State<CircuitNavigationCard> {
         cancelButton: CupertinoActionSheetAction(
           isDefaultAction: true,
           onPressed: () => Navigator.pop(ctx),
-          child: const Text('Vazgeç'),
+          child: Text(tx('Vazgeç', 'Cancel')),
         ),
       ),
     );
@@ -146,7 +151,7 @@ class _CircuitNavigationCardState extends State<CircuitNavigationCard> {
     final km = (meters / 1000).round().toString();
     final buf = StringBuffer();
     for (var i = 0; i < km.length; i++) {
-      if (i > 0 && (km.length - i) % 3 == 0) buf.write('.');
+      if (i > 0 && (km.length - i) % 3 == 0) buf.write(tx('.', ','));
       buf.write(km[i]);
     }
     return '$buf km';
@@ -165,7 +170,7 @@ class _CircuitNavigationCardState extends State<CircuitNavigationCard> {
               Icon(CupertinoIcons.location_solid, size: 16, color: accentOf(context)),
               SizedBox(width: 6),
               Text(
-                'PİSTE ULAŞIM',
+                tx('PİSTE ULAŞIM', 'GETTING THERE'),
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
@@ -201,12 +206,14 @@ class _CircuitNavigationCardState extends State<CircuitNavigationCard> {
                   else
                     Icon(CupertinoIcons.scope, size: 18, color: accentOf(context)),
                   const SizedBox(width: 8),
-                  Text(
-                    _distanceMeters == null ? 'Uzaklığımı Ölç' : 'Yeniden Ölç',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                      color: CupertinoColors.label.resolveFrom(context),
+                  Flexible(
+                    child: Text(
+                      _distanceMeters == null ? tx('Uzaklığımı Ölç', 'Measure Distance') : tx('Yeniden Ölç', 'Measure Again'),
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: CupertinoColors.label.resolveFrom(context),
+                      ),
                     ),
                   ),
                 ],
@@ -223,18 +230,20 @@ class _CircuitNavigationCardState extends State<CircuitNavigationCard> {
               color: accentOf(context),
               borderRadius: BorderRadius.circular(12),
               onPressed: _openMaps,
-              child: const Row(
+              child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Icon(CupertinoIcons.location_north_fill,
                       size: 17, color: CupertinoColors.white),
                   SizedBox(width: 8),
-                  Text(
-                    'Haritalarda Yol Tarifi Al',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                      color: CupertinoColors.white,
+                  Flexible(
+                    child: Text(
+                      tx('Haritalarda Yol Tarifi Al', 'Get Directions in Maps'),
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: CupertinoColors.white,
+                      ),
                     ),
                   ),
                 ],
@@ -265,7 +274,7 @@ class _CircuitNavigationCardState extends State<CircuitNavigationCard> {
             CupertinoButton(
               padding: EdgeInsets.zero,
               onPressed: Geolocator.openAppSettings, minimumSize: Size(0, 0),
-              child: const Text('Ayarlar', style: TextStyle(fontSize: 13)),
+              child: Text(tx('Ayarlar', 'Settings'), style: TextStyle(fontSize: 13)),
             ),
         ],
       );
@@ -288,7 +297,7 @@ class _CircuitNavigationCardState extends State<CircuitNavigationCard> {
           Padding(
             padding: EdgeInsets.only(bottom: 5),
             child: Text(
-              'kuş uçuşu',
+              tx('kuş uçuşu', 'as the crow flies'),
               style: TextStyle(
                 fontSize: 13,
                 color: CupertinoColors.secondaryLabel.resolveFrom(context),
@@ -300,7 +309,8 @@ class _CircuitNavigationCardState extends State<CircuitNavigationCard> {
     }
 
     return Text(
-      'Bulunduğun konumdan piste olan mesafeyi görmek için ölç butonuna dokun.',
+      tx('Bulunduğun konumdan piste olan mesafeyi görmek için ölç butonuna dokun.',
+          'Tap measure to see how far you are from the circuit.'),
       key: ValueKey('idle'),
       style: TextStyle(fontSize: 13, color: CupertinoColors.secondaryLabel.resolveFrom(context)),
     );

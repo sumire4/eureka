@@ -5,6 +5,7 @@ import '../../services/ai_settings.dart';
 import '../../services/gemini_service.dart';
 import '../../widgets/ios_glass_dialog.dart';
 import '../../widgets/liquid_glass_list.dart';
+import '../../core/lang.dart';
 
 /// Kullanıcının kendi Gemini anahtarını girdiği ekran.
 class AiKeyView extends StatefulWidget {
@@ -46,12 +47,15 @@ class _AiKeyViewState extends State<AiKeyView> {
         try {
           await AiSettings.instance.saveKey(key);
         } catch (_) {
-          error = 'Anahtar cihazın güvenli deposuna yazılamadı.';
+          error = tx('Anahtar cihazın güvenli deposuna yazılamadı.',
+              'Could not save the key to the device\'s secure storage.');
         }
       case KeyCheck.invalid:
-        error = 'Bu anahtar geçerli değil. Eksiksiz kopyaladığınızdan emin olun.';
+        error = tx('Bu anahtar geçerli değil. Eksiksiz kopyaladığınızdan emin olun.',
+            'This key is not valid. Make sure you copied all of it.');
       case KeyCheck.unreachable:
-        error = 'Gemini\'ye ulaşılamadı. İnternet bağlantınızı kontrol edin.';
+        error = tx('Gemini\'ye ulaşılamadı. İnternet bağlantınızı kontrol edin.',
+            'Could not reach Gemini. Check your internet connection.');
     }
 
     if (!mounted) return;
@@ -69,9 +73,10 @@ class _AiKeyViewState extends State<AiKeyView> {
     final nav = Navigator.of(context);
     showIosGlassDialog(
       context: context,
-      title: 'Anahtar Silinsin mi?',
-      message: 'Gemini analizleri kapanır. Anahtarı istediğinizde yeniden girebilirsiniz.',
-      confirmText: 'Sil',
+      title: tx('Anahtar Silinsin mi?', 'Delete Key?'),
+      message: tx('Gemini analizleri kapanır. Anahtarı istediğinizde yeniden girebilirsiniz.',
+          'Gemini analysis will turn off. You can enter the key again at any time.'),
+      confirmText: tx('Sil', 'Delete'),
       isDestructive: true,
       onConfirm: () async {
         await AiSettings.instance.removeKey();
@@ -85,14 +90,14 @@ class _AiKeyViewState extends State<AiKeyView> {
     final ai = AiSettings.instance;
     return CupertinoPageScaffold(
       navigationBar: CupertinoNavigationBar(
-        middle: const Text('Gemini API Anahtarı'),
-        previousPageTitle: 'Ayarlar',
+        middle: Text(tx('Gemini API Anahtarı', 'Gemini API Key')),
+        previousPageTitle: tx('Ayarlar', 'Settings'),
         trailing: _checking
             ? const CupertinoActivityIndicator()
             : CupertinoButton(
                 padding: EdgeInsets.zero,
                 onPressed: _ctrl.text.trim().isEmpty ? null : _save,
-                child: const Text('Kaydet',
+                child: Text(tx('Kaydet', 'Save'),
                     style: TextStyle(fontWeight: FontWeight.w600)),
               ),
       ),
@@ -101,15 +106,16 @@ class _AiKeyViewState extends State<AiKeyView> {
           padding: const EdgeInsets.only(top: 12, bottom: 40),
           children: [
             IosGlassSection(
-              header: ai.hasKey ? 'Kayıtlı: ${ai.maskedKey}' : 'Anahtarınız',
+              header: ai.hasKey ? tx('Kayıtlı: ${ai.maskedKey}', 'Saved: ${ai.maskedKey}') : tx('Anahtarınız', 'Your Key'),
               footer: _error ??
-                  'Anahtar yalnızca bu cihazın güvenli deposunda saklanır ve yalnızca '
+                  tx('Anahtar yalnızca bu cihazın güvenli deposunda saklanır ve yalnızca '
                       'Google\'a gönderilir. Yedek dosyasına eklenmez. Kullanım, kendi '
                       'Google hesabınızın kotasından düşer.',
+                      'The key is kept only in this device\'s secure storage and sent only to Google. It is not added to backups. Usage counts towards your own Google account\'s quota.'),
               children: [
                 CupertinoTextField(
                   controller: _ctrl,
-                  placeholder: ai.hasKey ? 'Yeni anahtar girin' : 'AIza…',
+                  placeholder: ai.hasKey ? tx('Yeni anahtar girin', 'Enter a new key') : 'AIza…',
                   autofocus: !ai.hasKey,
                   obscureText: true,
                   autocorrect: false,
@@ -130,10 +136,8 @@ class _AiKeyViewState extends State<AiKeyView> {
             IosGlassSection(
               children: [
                 IosGlassTile(
-                  icon: CupertinoIcons.link,
-                  iconColor: CupertinoColors.systemBlue,
-                  title: 'Anahtar Al',
-                  subtitle: 'Google AI Studio\'yu açar',
+                  title: tx('Anahtar Al', 'Get a Key'),
+                  subtitle: tx('Google AI Studio\'yu açar', 'Opens Google AI Studio'),
                   onTap: () => launchUrl(
                     Uri.parse('https://aistudio.google.com/apikey'),
                     mode: LaunchMode.externalApplication,
@@ -141,9 +145,7 @@ class _AiKeyViewState extends State<AiKeyView> {
                 ),
                 if (ai.hasKey)
                   IosGlassTile(
-                    icon: CupertinoIcons.trash_fill,
-                    iconColor: CupertinoColors.destructiveRed,
-                    title: 'Anahtarı Sil',
+                    title: tx('Anahtarı Sil', 'Delete Key'),
                     onTap: _remove,
                   ),
               ],

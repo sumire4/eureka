@@ -5,6 +5,7 @@ import 'package:flutter/cupertino.dart';
 import '../../core/haptics.dart';
 import '../../core/theme/app_surface.dart';
 import '../../services/season_stats.dart';
+import '../../core/lang.dart';
 
 Color _secondary(BuildContext c) =>
     CupertinoColors.secondaryLabel.resolveFrom(c);
@@ -12,7 +13,7 @@ Color _secondary(BuildContext c) =>
 const _tabular = [FontFeature.tabularFigures()];
 
 /// Bir ondalıklı, Türkçe virgüllü sayı.
-String decimalTr(double v) => v.toStringAsFixed(1).replaceAll('.', ',');
+String decimalTr(double v) => decimalText(v.toStringAsFixed(1));
 
 /// 442.0 → "442", 12.5 → "12,5"
 String pointsTr(double v) => v == v.roundToDouble() ? '${v.round()}' : decimalTr(v);
@@ -272,10 +273,10 @@ class _RaceStripState extends State<RaceStrip> {
                   child: Text(
                     [
                       if (team) e.code,
-                      e.grid == 0 ? 'Pitten başladı' : '${e.grid}. başladı',
-                      e.out ? 'bitiremedi' : '${e.position}. bitirdi',
-                      '${pointsTr(e.points)} puan',
-                      if (e.fastestLap) 'en hızlı tur',
+                      e.grid == 0 ? tx('Pitten başladı', 'Started from the pits') : tx('${e.grid}. başladı', 'Started P${e.grid}'),
+                      e.out ? tx('bitiremedi', 'did not finish') : tx('${e.position}. bitirdi', 'Finished P${e.position}'),
+                      tx('${pointsTr(e.points)} puan', '${pointsTr(e.points)} pts'),
+                      if (e.fastestLap) tx('en hızlı tur', 'fastest lap'),
                     ].join(' · '),
                     style: TextStyle(fontSize: 13, color: _secondary(context)),
                   ),
@@ -314,7 +315,8 @@ class PointsChart extends StatelessWidget {
         );
 
     return Semantics(
-      label: '$name sezon puanı: ${pointsTr(data.own.last)}',
+      label: tx('$name sezon puanı: ${pointsTr(data.own.last)}',
+          '$name season points: ${pointsTr(data.own.last)}'),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
         child: Column(
@@ -326,7 +328,8 @@ class PointsChart extends StatelessWidget {
               children: [
                 legend(color, '$name ${pointsTr(data.own.last)}'),
                 if (!data.isLeader)
-                  legend(idle, 'Lider ${pointsTr(data.leader.last)}'),
+                  legend(idle, tx('Lider ${pointsTr(data.leader.last)}',
+                      'Leader ${pointsTr(data.leader.last)}')),
               ],
             ),
             const SizedBox(height: 12),
@@ -347,7 +350,7 @@ class PointsChart extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                for (final t in ['1. yarış', '${data.own.length}. yarış'])
+                for (final t in [tx('1. yarış', 'Race 1'), tx('${data.own.length}. yarış', 'Race ${data.own.length}')])
                   Text(t,
                       style: TextStyle(fontSize: 11, color: _secondary(context))),
               ],
@@ -486,10 +489,10 @@ class DuelCard extends StatelessWidget {
             const SizedBox(width: 12),
             name(duel.b, TextAlign.right),
           ]),
-          row('Yarış', duel.raceA.toDouble(), duel.raceB.toDouble()),
+          row(tx('Yarış', 'Race'), duel.raceA.toDouble(), duel.raceB.toDouble()),
           if (duel.qualiA + duel.qualiB > 0)
-            row('Sıralama', duel.qualiA.toDouble(), duel.qualiB.toDouble()),
-          row('Yarış puanı', duel.pointsA, duel.pointsB),
+            row(tx('Sıralama', 'Qualifying'), duel.qualiA.toDouble(), duel.qualiB.toDouble()),
+          row(tx('Yarış puanı', 'Race points'), duel.pointsA, duel.pointsB),
         ],
       ),
     );
@@ -501,12 +504,12 @@ class TyreUsage extends StatelessWidget {
   final Map<String, int> laps;
   const TyreUsage(this.laps, {super.key});
 
-  static const _compounds = {
-    'SOFT': ('Yumuşak', Color(0xFFFF3B30)),
-    'MEDIUM': ('Orta', Color(0xFFFFCC00)),
-    'HARD': ('Sert', Color(0xFFB9B9BF)),
-    'INTERMEDIATE': ('Geçiş', Color(0xFF34C759)),
-    'WET': ('Yağmur', Color(0xFF0A84FF)),
+  static Map<String, (String, Color)> get _compounds => {
+    'SOFT': (tx('Yumuşak', 'Soft'), const Color(0xFFFF3B30)),
+    'MEDIUM': (tx('Orta', 'Medium'), const Color(0xFFFFCC00)),
+    'HARD': (tx('Sert', 'Hard'), const Color(0xFFB9B9BF)),
+    'INTERMEDIATE': (tx('Geçiş', 'Inter'), const Color(0xFF34C759)),
+    'WET': (tx('Yağmur', 'Wet'), const Color(0xFF0A84FF)),
   };
 
   @override
@@ -546,7 +549,7 @@ class TyreUsage extends StatelessWidget {
                         decoration:
                             BoxDecoration(color: color, shape: BoxShape.circle)),
                     const SizedBox(width: 6),
-                    Text('$label %${(n * 100 / total).round()}',
+                    Text('$label ${percentText('${(n * 100 / total).round()}')}',
                         style: const TextStyle(fontSize: 13)),
                   ],
                 ),
@@ -571,11 +574,12 @@ class SeasonError extends StatelessWidget {
         decoration: cardDecoration(context),
         child: Column(
           children: [
-            Text('Sezon verileri alınamadı. İnternet bağlantınızı kontrol edin.',
+            Text(tx('Sezon verileri alınamadı. İnternet bağlantınızı kontrol edin.',
+                'Could not load season data. Check your internet connection.'),
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 14, color: _secondary(context))),
             CupertinoButton(
-                onPressed: onRetry, child: const Text('Tekrar Dene')),
+                onPressed: onRetry, child: Text(tx('Tekrar Dene', 'Try Again'))),
           ],
         ),
       );

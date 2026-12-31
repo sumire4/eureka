@@ -1,4 +1,5 @@
 import 'package:flutter/cupertino.dart';
+import '../lang.dart';
 
 /// Ayarlar'dan seçilen vurgu rengi. Koyu tonlar siyah zeminde okunaklı
 /// kalacak kadar parlaktır.
@@ -12,9 +13,11 @@ enum AppAccent {
   purple('Mor', Color(0xFF9332C4), Color(0xFFBF5AF2)),
   pink('Pembe', Color(0xFFD81B60), Color(0xFFFF6B9A));
 
-  final String label;
+  final String _label;
   final Color light, dark;
-  const AppAccent(this.label, this.light, this.dark);
+  const AppAccent(this._label, this.light, this.dark);
+
+  String get label => tl(_label);
 
   CupertinoDynamicColor get color =>
       CupertinoDynamicColor.withBrightness(color: light, darkColor: dark);

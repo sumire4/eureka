@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../core/haptics.dart';
 import '../core/theme/accent.dart';
 import 'glass_blur.dart';
+import '../core/lang.dart';
 
 class LiquidBottomBarItem {
   final IconData icon;
@@ -23,6 +24,10 @@ class LiquidPillBottomBar extends StatefulWidget {
   final List<LiquidBottomBarItem> items;
   final bool isCompact; // Aşağı kaydırınca küçülme bayrağı
 
+  /// Doluysa sağda aynı boyda, ayrı bir yuvarlak arama düğmesi çıkar.
+  final VoidCallback? onSearch;
+  final bool searchSelected;
+
   // Standart ve Kompakt Ölçüler
   static const double _barHeightNormal = 62.0;
   static const double _barHeightCompact = 52.0;
@@ -35,6 +40,8 @@ class LiquidPillBottomBar extends StatefulWidget {
     required this.onTap,
     required this.items,
     this.isCompact = false,
+    this.onSearch,
+    this.searchSelected = false,
   });
 
   @override
@@ -61,10 +68,45 @@ class _LiquidPillBottomBarState extends State<LiquidPillBottomBar> {
     }
   }
 
+  Widget _searchButton(Color activeFill, Color inactive) {
+    final selected = widget.searchSelected;
+    return Semantics(
+      container: true,
+      button: true,
+      selected: selected,
+      label: tx('Arama', 'Search'),
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () {
+          Haptics.lightImpact();
+          widget.onSearch!();
+        },
+        child: Padding(
+          padding: const EdgeInsets.all(4),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 240),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: selected ? activeFill : activeFill.withValues(alpha: 0),
+            ),
+            child: Icon(
+              CupertinoIcons.search,
+              size: 24,
+              color: selected ? accentOf(context) : inactive,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final bottomPadding = MediaQuery.of(context).padding.bottom;
     final isDark = CupertinoTheme.brightnessOf(context) == Brightness.dark;
+    // Arama açıkken kapsülde seçili sekme yoktur.
+    final searching = widget.searchSelected && _hoveredIndex == null;
     final activeIndex = _hoveredIndex ?? widget.currentIndex;
 
     final currentBarHeight = widget.isCompact
@@ -96,6 +138,37 @@ class _LiquidPillBottomBarState extends State<LiquidPillBottomBar> {
         ? CupertinoColors.black.withValues(alpha: 0.45)
         : CupertinoColors.black.withValues(alpha: 0.12);
 
+    // Kapsül ve arama düğmesi aynı camdan.
+    Widget glass(Widget child) => DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(barRadius),
+            boxShadow: [
+              BoxShadow(
+                color: shadowColor,
+                blurRadius: widget.isCompact ? 16 : 28,
+                spreadRadius: -4,
+                offset: Offset(0, widget.isCompact ? 6 : 10),
+              ),
+            ],
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(barRadius),
+            child: GlassBlur(
+              radius: barRadius,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [glassTopColor, glassBottomColor],
+                  ),
+                ),
+                child: child,
+              ),
+            ),
+          ),
+        );
+
     // Büyük yazı boyutunda sabit yükseklikli bar taşmasın.
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: 1.2,
@@ -115,38 +188,16 @@ class _LiquidPillBottomBarState extends State<LiquidPillBottomBar> {
             duration: const Duration(milliseconds: 250),
             curve: Curves.easeOutCubic,
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 360),
+              constraints:
+                  BoxConstraints(maxWidth: widget.onSearch == null ? 360 : 430),
               // Yüksekliğin animasyonla daralması
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 250),
                 curve: Curves.easeOutCubic,
                 height: currentBarHeight,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(barRadius),
-                    boxShadow: [
-                      BoxShadow(
-                        color: shadowColor,
-                        blurRadius: widget.isCompact ? 16 : 28,
-                        spreadRadius: -4,
-                        offset: Offset(0, widget.isCompact ? 6 : 10),
-                      ),
-                    ],
-                  ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(barRadius),
-                    child: GlassBlur(
-                      radius: barRadius,
-                      child: Container(
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(barRadius),
-                          gradient: LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: [glassTopColor, glassBottomColor],
-                          ),
-                        ),
-                        child: LayoutBuilder(
+                child: Row(children: [
+                  Expanded(
+                    child: glass(LayoutBuilder(
                           builder: (context, constraints) {
                             const double horizontalMargin = 4.0;
                             final double availableWidth = constraints.maxWidth - (horizontalMargin * 2);
@@ -170,9 +221,12 @@ class _LiquidPillBottomBarState extends State<LiquidPillBottomBar> {
                                     top: 4,
                                     bottom: 4,
                                     width: dynamicItemWidth,
-                                    child: Container(
+                                    child: AnimatedContainer(
+                                      duration: const Duration(milliseconds: 240),
                                       decoration: BoxDecoration(
-                                        color: activePillColor,
+                                        color: searching
+                                            ? activePillColor.withValues(alpha: 0)
+                                            : activePillColor,
                                         borderRadius: BorderRadius.circular(pillRadius),
                                       ),
                                     ),
@@ -183,7 +237,8 @@ class _LiquidPillBottomBarState extends State<LiquidPillBottomBar> {
                                     padding: const EdgeInsets.symmetric(horizontal: horizontalMargin),
                                     child: Row(
                                       children: List.generate(widget.items.length, (index) {
-                                        final isSelected = index == activeIndex;
+                                        final isSelected =
+                                            !searching && index == activeIndex;
                                         final isDragging = _hoveredIndex != null && isSelected;
                                         final item = widget.items[index];
                                         final color = isSelected
@@ -249,11 +304,17 @@ class _LiquidPillBottomBarState extends State<LiquidPillBottomBar> {
                               ),
                             );
                           },
-                        ),
-                      ),
-                    ),
+                        )),
                   ),
-                ),
+                  if (widget.onSearch != null) ...[
+                    const SizedBox(width: 8),
+                    AspectRatio(
+                      aspectRatio: 1,
+                      child: glass(_searchButton(
+                          activePillColor, inactiveLabelColor)),
+                    ),
+                  ],
+                ]),
               ),
             ),
           ),

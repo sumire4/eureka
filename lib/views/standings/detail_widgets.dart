@@ -4,6 +4,7 @@ import '../../core/theme/app_surface.dart';
 import '../../data/team_profiles.dart';
 import '../../widgets/app_image.dart';
 import 'car_detail_view.dart';
+import '../../core/lang.dart';
 
 /// Şampiyona sırası, puan ve galibiyet şeridi.
 class StandingMetrics extends StatelessWidget {
@@ -44,11 +45,11 @@ class StandingMetrics extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
       child: Row(
         children: [
-          cell('$position.', 'Şampiyona'),
+          cell(placeText(position), tx('Şampiyona', 'Championship')),
           const SizedBox(width: 10),
-          cell(points, 'Puan'),
+          cell(points, tx('Puan', 'Points')),
           const SizedBox(width: 10),
-          cell(wins, 'Galibiyet'),
+          cell(wins, tx('Galibiyet', 'Wins')),
         ],
       ),
     );
@@ -169,10 +170,12 @@ class InfoCard extends StatelessWidget {
                         const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
                     child: Row(
                       children: [
-                        Text(rows[i].$1, style: const TextStyle(fontSize: 15)),
+                        Flexible(
+                            child: Text(tl(rows[i].$1),
+                                style: const TextStyle(fontSize: 15))),
                         const SizedBox(width: 16),
                         Expanded(
-                          child: Text(rows[i].$2,
+                          child: Text(tl(rows[i].$2),
                               textAlign: TextAlign.right,
                               style: TextStyle(fontSize: 15, color: secondary)),
                         ),

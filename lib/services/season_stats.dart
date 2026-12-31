@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:http/http.dart' as http;
 
 import '../views/ai/race_analysis_data.dart' show DriverInfo, Json, OpenF1;
+import '../core/lang.dart';
 
 // Sezon istatistikleri. Yarış sonuçları ve grid Jolpica'dan; sıralama turları,
 // puan gelişimi, pit, lastik, geçiş ve hız verileri OpenF1'den gelir.
@@ -245,7 +246,7 @@ class SeasonStats {
       final index = SeasonIndex.build(year, rows, now);
       if (index != null) return index;
     }
-    throw StateError('Tamamlanmış yarış yok');
+    throw StateError(tx('Tamamlanmış yarış yok', 'No completed races'));
   }
 
   Future<List<RaceEntry>> _results(String path) async {

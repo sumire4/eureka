@@ -8,12 +8,18 @@ import '../../services/standings_service.dart';
 import '../../views/ai/race_analysis_data.dart' show DriverInfo;
 import '../../widgets/app_image.dart';
 import '../profile/profile_view.dart' show legibleColor;
+import '../search/career_widgets.dart';
 import 'detail_widgets.dart';
 import 'season_widgets.dart';
+import '../../core/lang.dart';
+import '../../widgets/favorite_button.dart';
 
 class ConstructorDetailView extends StatefulWidget {
   final ConstructorStanding constructor;
-  const ConstructorDetailView({super.key, required this.constructor});
+  /// Boşsa Sıralamalar.
+  final String? backTitle;
+  const ConstructorDetailView(
+      {super.key, required this.constructor, this.backTitle});
 
   @override
   State<ConstructorDetailView> createState() => _ConstructorDetailViewState();
@@ -48,7 +54,7 @@ class _ConstructorDetailViewState extends State<ConstructorDetailView> {
   Future<_TeamSeason> _load() async {
     final id = widget.constructor.constructorId;
     final races = await _stats.teamRaces(id);
-    if (races.isEmpty) throw StateError('Sonuç yok');
+    if (races.isEmpty) throw StateError(tx('Sonuç yok', 'No results'));
     final team = _team;
     return _TeamSeason(
       races,
@@ -84,13 +90,13 @@ class _ConstructorDetailViewState extends State<ConstructorDetailView> {
     final last = races.where((r) => r.round == races.last.round);
     final pit = await _quiet(_stats.pits([for (final r in last) r.number]));
     return [
-      ('${s.podiums}', 'Podyum'),
-      ('${byRound.values.where((n) => n == 2).length}', 'Duble\n(1-2 bitiş)'),
-      ('${s.outs}', 'Yarış dışı'),
+      ('${s.podiums}', tx('Podyum', 'Podiums')),
+      ('${byRound.values.where((n) => n == 2).length}', tx('Duble\n(1-2 bitiş)', 'One-two\nfinishes')),
+      ('${s.outs}', tx('Yarış dışı', 'Retirements')),
       if (pit != null) ...[
-        ('${decimalTr(pit.best)} sn', 'En hızlı pit'),
-        ('${decimalTr(pit.typical)} sn', 'Tipik pit'),
-        ('${s.fastestLaps}', 'En hızlı tur'),
+        (tx('${decimalTr(pit.best)} sn', '${decimalTr(pit.best)} s'), tx('En hızlı pit', 'Fastest stop')),
+        (tx('${decimalTr(pit.typical)} sn', '${decimalTr(pit.typical)} s'), tx('Tipik pit', 'Typical stop')),
+        ('${s.fastestLaps}', tx('En hızlı tur', 'Fastest laps')),
       ],
     ];
   }
@@ -104,7 +110,8 @@ class _ConstructorDetailViewState extends State<ConstructorDetailView> {
     return CupertinoPageScaffold(
       navigationBar: CupertinoNavigationBar(
         middle: Text(c.name),
-        previousPageTitle: 'Sıralamalar',
+        previousPageTitle: widget.backTitle ?? tx('Sıralamalar', 'Standings'),
+        trailing: FavoriteButton.constructor(c.name),
       ),
       child: SafeArea(
         bottom: false,
@@ -128,40 +135,48 @@ class _ConstructorDetailViewState extends State<ConstructorDetailView> {
                   )
                 else ...[
                   SeasonSection(
-                    title: 'Pilotlar',
-                    footer: 'Bu takımla yarışlardan toplanan puanlar; sprintler '
+                    title: tx('Pilotlar', 'Drivers'),
+                    footer: tx('Bu takımla yarışlardan toplanan puanlar; sprintler '
                         'dahil değildir.',
+                        'Points scored in races with this team; sprints are not included.'),
                     future: s.drivers,
                     loadingHeight: 128,
                     builder: (_, list) => _Drivers(list, color),
                   ),
                   SeasonSection(
-                    title: 'Yarış Yarış',
+                    title: tx('Yarış Yarış', 'Race by Race'),
                     future: Future.value(s.races),
                     builder: (_, races) => RaceStrip(races: races, color: color),
                   ),
                   SeasonSection(
-                    title: 'Sezon Özeti',
+                    title: tx('Sezon Özeti', 'Season Summary'),
                     future: s.summary,
                     loadingHeight: 134,
                     builder: (_, stats) => StatGrid(stats),
                   ),
                   SeasonSection(
-                    title: 'Puan Gelişimi',
+                    title: tx('Puan Gelişimi', 'Points Progress'),
                     future: s.points,
                     loadingHeight: 196,
                     builder: (_, p) => PointsChart(
                         data: p, color: color, name: team!.openF1Name),
                   ),
                   SeasonSection(
-                    title: 'Takım İçi Mücadele',
-                    footer: 'Birlikte yarıştıkları hafta sonları. "Yarış" '
+                    title: tx('Takım İçi Mücadele', 'Team-mate Battle'),
+                    footer: tx('Birlikte yarıştıkları hafta sonları. "Yarış" '
                         'yalnızca ikisinin de bitirdiği yarışları sayar.',
+                        'Weekends they raced together. "Race" only counts races both of them finished.'),
                     future: s.duel,
                     loadingHeight: 180,
                     builder: (_, duel) => DuelCard(duel: duel, color: color),
                   ),
                 ],
+                HistorySections((context, all) {
+                  final h = all.teamById(c.constructorId);
+                  return h == null
+                      ? const []
+                      : teamHistorySections(context, h, all, active: true);
+                }),
                 if (team != null) ...[
                   TeamCarCard(
                     team: team,
@@ -169,14 +184,14 @@ class _ConstructorDetailViewState extends State<ConstructorDetailView> {
                     color: color,
                     driverNumber: s?.races.last.number,
                   ),
-                  InfoCard(title: 'Takım', rows: [
-                    ('Merkez', team.base),
+                  InfoCard(title: tx('Takım', 'Team'), rows: [
+                    (tx('Merkez', 'Base'), team.base),
                     team.boss,
                     team.technical,
-                    ('Güç ünitesi', team.powerUnit),
-                    ('İlk yarış', team.firstEntry),
-                    ('Takımlar şampiyonluğu', '${team.constructorTitles}'),
-                    ('Pilotlar şampiyonluğu', '${team.driverTitles}'),
+                    (tx('Güç ünitesi', 'Power unit'), team.powerUnit),
+                    (tx('İlk yarış', 'First race'), team.firstEntry),
+                    (tx('Takımlar şampiyonluğu', 'Constructors\' titles'), '${team.constructorTitles}'),
+                    (tx('Pilotlar şampiyonluğu', 'Drivers\' titles'), '${team.driverTitles}'),
                   ]),
                 ],
               ],
@@ -283,12 +298,14 @@ class _Drivers extends StatelessWidget {
                           style: const TextStyle(
                               fontSize: 16, fontWeight: FontWeight.w600)),
                       Text(
-                          '#${drivers[i].last.number} · ${drivers[i].races} yarış',
+                          tx('#${drivers[i].last.number} · ${drivers[i].races} yarış',
+                              '#${drivers[i].last.number} · ${drivers[i].races} races'),
                           style: TextStyle(fontSize: 13, color: secondary)),
                     ],
                   ),
                 ),
-                Text('${pointsTr(drivers[i].points)} puan',
+                Text(tx('${pointsTr(drivers[i].points)} puan',
+                    '${pointsTr(drivers[i].points)} pts'),
                     style: const TextStyle(
                         fontSize: 15, fontWeight: FontWeight.w600)),
               ],

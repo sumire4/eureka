@@ -11,6 +11,7 @@ import '../../services/profile_store.dart';
 import '../../models/news_model.dart';
 import '../../widgets/app_image.dart';
 import '../../widgets/floating_sheet.dart';
+import '../../core/lang.dart';
 
 class NewsDetailView extends StatefulWidget {
   final List<NewsItem> allNews;
@@ -109,11 +110,11 @@ class _NewsDetailViewState extends State<NewsDetailView> {
           leading: CupertinoButton(
             padding: EdgeInsets.zero,
             onPressed: () => Navigator.of(context).pop(),
-            child: const Row(
+            child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(CupertinoIcons.back, size: 26),
-                Text('Geri', style: TextStyle(fontSize: 16)),
+                Text(tx('Geri', 'Back'), style: TextStyle(fontSize: 16)),
               ],
             ),
           ),
@@ -207,7 +208,7 @@ class _NewsDetailViewState extends State<NewsDetailView> {
                         ),
                         const Spacer(),
                         Text(
-                          item.pubDate,
+                          newsDate(item.pubDate),
                           style: TextStyle(fontSize: 12, color: secondaryTextColor),
                         ),
                       ],
@@ -292,7 +293,7 @@ class _NewsDetailViewState extends State<NewsDetailView> {
                                           ),
                                         ),
                                         Text(
-                                          'Haberin web önizlemesini aç',
+                                          tx('Haberin web önizlemesini aç', 'Open the web preview of this story'),
                                           style: TextStyle(
                                             fontSize: 12,
                                             color: secondaryTextColor,
@@ -414,11 +415,12 @@ class _ArticleTextState extends State<_ArticleText> {
             children: [
               const CupertinoActivityIndicator(radius: 8),
               const SizedBox(width: 8),
-              Flexible(child: Text('Haberin tamamı yükleniyor', style: note)),
+              Flexible(child: Text(tx('Haberin tamamı yükleniyor', 'Loading the full story'), style: note)),
             ],
           )
         else
-          Text('Haberin tamamı alınamadı. Aşağıdan kaynağında okuyabilirsiniz.',
+          Text(tx('Haberin tamamı alınamadı. Aşağıdan kaynağında okuyabilirsiniz.',
+              'Could not load the full story. You can read it at the source below.'),
               style: note),
       ],
     );
@@ -479,13 +481,13 @@ class _WebSheetState extends State<_WebSheet> {
         padding: const EdgeInsetsDirectional.symmetric(horizontal: 8),
         leading: SheetButton(
           icon: CupertinoIcons.xmark,
-          label: 'Kapat',
+          label: tx('Kapat', 'Close'),
           onTap: () => closeFloatingSheet(context),
         ),
-        middle: const Text('Haber Kaynağı'),
+        middle: Text(tx('Haber Kaynağı', 'News Source')),
         trailing: SheetButton(
           icon: CupertinoIcons.compass,
-          label: 'Tarayıcıda aç',
+          label: tx('Tarayıcıda aç', 'Open in browser'),
           color: CupertinoTheme.of(context).primaryColor,
           onTap: widget.onOpenExternal,
         ),

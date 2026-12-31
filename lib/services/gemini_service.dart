@@ -1,4 +1,5 @@
 import 'dart:convert';
+import '../core/lang.dart';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
@@ -98,7 +99,7 @@ class GeminiService {
   }) async {
     final m = await generateJson('''
 Sen uzman bir Formula 1 editörüsün. Aşağıdaki haberi oku ve yalnızca haberde yazanlara dayanarak
-her biri tek cümlelik, kısa ve net Türkçe bilgiler üret. Haberde olmayan bilgi UYDURMA.
+her biri tek cümlelik, kısa ve net ${tx('Türkçe', 'İngilizce')} bilgiler üret. Haberde olmayan bilgi UYDURMA.
 
 Yalnızca şu anahtarlara sahip geçerli bir JSON döndür:
 {"oneCikan": "en önemli gelişme", "etki": "yarışa, takıma veya şampiyonaya etkisi", "sonDurum": "şu anki durum veya sonraki aşama"}

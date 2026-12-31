@@ -4,8 +4,10 @@ import '../../core/theme/accent.dart';
 import '../../core/theme/app_surface.dart';
 import '../../services/dashboard_service.dart';
 import '../../widgets/app_image.dart';
+import '../../widgets/notification_toggle.dart';
 import '../ai/race_analysis_data.dart';
 import 'package:eureka/views/news/circuit_navigation_card.dart';
+import '../../core/lang.dart';
 
 class RaceDetailView extends StatefulWidget {
   final NextRaceInfo race;
@@ -29,14 +31,9 @@ class _RaceDetailViewState extends State<RaceDetailView> {
   }
 
   static String _when(DateTime utc) {
-    const days = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
-    const months = [
-      'Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz',
-      'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'
-    ];
     final d = utc.toLocal();
     String two(int n) => n.toString().padLeft(2, '0');
-    return '${d.day} ${months[d.month - 1]} ${days[d.weekday - 1]} ${two(d.hour)}:${two(d.minute)}';
+    return '${d.day} ${shortMonths[d.month - 1]} ${shortDays[d.weekday - 1]} ${two(d.hour)}:${two(d.minute)}';
   }
 
   @override
@@ -53,7 +50,8 @@ class _RaceDetailViewState extends State<RaceDetailView> {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
-        previousPageTitle: 'Geri',
+        previousPageTitle: tx('Geri', 'Back'),
+        trailing: const RaceReminderButton(),
       ),
       child: SafeArea(
         child: ListView(
@@ -80,7 +78,7 @@ class _RaceDetailViewState extends State<RaceDetailView> {
                           ),
                           SizedBox(width: 5),
                           Text(
-                            'HAFTA SONUNA KALAN',
+                            tx('HAFTA SONUNA KALAN', 'WEEKEND STARTS IN'),
                             style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w800,
@@ -152,7 +150,7 @@ class _RaceDetailViewState extends State<RaceDetailView> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              circuit?.country ?? race.countryName,
+                              tl(circuit?.country ?? race.countryName),
                               style: TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w800,
@@ -202,7 +200,7 @@ class _RaceDetailViewState extends State<RaceDetailView> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Pist Haritası',
+                      tx('Pist Haritası', 'Track Map'),
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
@@ -244,7 +242,7 @@ class _RaceDetailViewState extends State<RaceDetailView> {
                   Expanded(
                     child: _buildMetricBox(
                       context,
-                      label: 'PİST UZUNLUĞU',
+                      label: tx('PİST UZUNLUĞU', 'TRACK LENGTH'),
                       val: '${circuit.lengthKm!.toStringAsFixed(3)} km',
                       icon: CupertinoIcons.arrow_left_right,
                     ),
@@ -253,8 +251,8 @@ class _RaceDetailViewState extends State<RaceDetailView> {
                   Expanded(
                     child: _buildMetricBox(
                       context,
-                      label: 'TUR SAYISI',
-                      val: '${circuit.laps} Tur',
+                      label: tx('TUR SAYISI', 'LAPS'),
+                      val: tx('${circuit.laps} Tur', '${circuit.laps} Laps'),
                       icon: CupertinoIcons.repeat,
                     ),
                   ),
@@ -266,7 +264,7 @@ class _RaceDetailViewState extends State<RaceDetailView> {
                   Expanded(
                     child: _buildMetricBox(
                       context,
-                      label: 'YARIŞ MESAFESİ',
+                      label: tx('YARIŞ MESAFESİ', 'RACE DISTANCE'),
                       val: '~${circuit.distanceKm!.round()} km',
                       icon: CupertinoIcons.flag,
                     ),
@@ -275,7 +273,7 @@ class _RaceDetailViewState extends State<RaceDetailView> {
                   Expanded(
                     child: _buildMetricBox(
                       context,
-                      label: 'İLK GRAND PRIX',
+                      label: tx('İLK GRAND PRIX', 'FIRST GRAND PRIX'),
                       val: '${circuit.firstGp}',
                       icon: CupertinoIcons.calendar,
                     ),
@@ -293,13 +291,13 @@ class _RaceDetailViewState extends State<RaceDetailView> {
                 final waiting = snap.connectionState != ConnectionState.done;
                 return CupertinoListSection.insetGrouped(
                   margin: EdgeInsets.zero,
-                  header: const Text('Hafta Sonu Programı'),
+                  header: Text(tx('Hafta Sonu Programı', 'Weekend Schedule')),
                   children: [
                     if (sessions.isEmpty)
                       CupertinoListTile(
                         title: waiting
                             ? const CupertinoActivityIndicator()
-                            : Text('Program henüz yayınlanmadı.',
+                            : Text(tx('Program henüz yayınlanmadı.', 'The schedule has not been published yet.'),
                                 style:
                                     TextStyle(fontSize: 14, color: secondary)),
                       ),

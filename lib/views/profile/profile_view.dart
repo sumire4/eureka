@@ -1,17 +1,23 @@
 import 'package:flutter/cupertino.dart';
 
 import '../../core/haptics.dart';
+import '../../core/theme/accent.dart';
 import '../../data/f1_grid.dart';
 import '../../services/profile_store.dart';
+import '../../services/saved_news_store.dart';
 import '../../services/update_service.dart';
 import '../../widgets/floating_sheet.dart';
 import '../../widgets/ios_glass_dialog.dart';
 import '../../widgets/liquid_glass_list.dart';
 import '../news/saved_news_view.dart';
+import 'about_views.dart';
+import 'easter_egg_view.dart';
 import 'edit_profile_view.dart';
+import 'favorite_items_view.dart';
 import 'settings_view.dart';
 import 'transfer_view.dart';
 import 'updater_view.dart';
+import '../../core/lang.dart';
 
 class ProfileView extends StatefulWidget {
   const ProfileView({super.key});
@@ -24,21 +30,26 @@ class _ProfileViewState extends State<ProfileView> {
   final _store = ProfileStore.instance;
 
   final _updates = UpdateStatus.instance;
+  InstalledVersion? _version;
 
-  void _openUpdater() {
-    Navigator.of(context).push(
-      CupertinoPageRoute(builder: (_) => const UpdaterView()),
-    );
+  @override
+  void initState() {
+    super.initState();
+    UpdateService.installedVersion().then((v) {
+      if (mounted) setState(() => _version = v);
+    });
   }
+
+  void _push(Widget page) => Navigator.of(context)
+      .push(CupertinoPageRoute(builder: (_) => page));
 
   /// iOS Ayarlar'daki "Yazılım Güncelleme" satırı: rozet + durum.
   Widget _buildUpdateTile() {
     final latest = _updates.result?.latest;
     return IosGlassTile(
-      icon: CupertinoIcons.arrow_down_circle_fill,
-      iconColor: AppUpdateColors.badge,
-      title: 'Yazılım Güncelleme',
-      subtitle: 'F1 App ${latest!.version} kullanıma hazır',
+      title: tx('Yazılım Güncelleme', 'Software Update'),
+      subtitle: tx('Eureka ${latest!.version} kullanıma hazır',
+          'Eureka ${latest.version} is available'),
       trailing: const Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -47,29 +58,18 @@ class _ProfileViewState extends State<ProfileView> {
           CupertinoListTileChevron(),
         ],
       ),
-      onTap: _openUpdater,
-    );
-  }
-
-  void _openEdit() {
-    Navigator.of(context).push(
-      CupertinoPageRoute(builder: (_) => const EditProfileView()),
-    );
-  }
-
-  void _openSettings() {
-    Navigator.of(context).push(
-      CupertinoPageRoute(builder: (_) => const SettingsView()),
+      onTap: () => _push(const UpdaterView()),
     );
   }
 
   void _confirmSignOut() {
     showIosGlassDialog(
       context: context,
-      title: 'Çıkış Yapılsın mı?',
-      message: 'Hesabınızdan çıkış yapmak istediğinize emin misiniz?',
-      cancelText: 'Vazgeç',
-      confirmText: 'Çıkış Yap',
+      title: tx('Çıkış Yapılsın mı?', 'Sign Out?'),
+      message: tx('Hesabınızdan çıkış yapmak istediğinize emin misiniz?',
+          'Are you sure you want to sign out?'),
+      cancelText: tx('Vazgeç', 'Cancel'),
+      confirmText: tx('Çıkış Yap', 'Sign Out'),
       isDestructive: true,
       onConfirm: () {
         // Çıkış oturum temizleme mantığı
@@ -83,17 +83,23 @@ class _ProfileViewState extends State<ProfileView> {
       navigationBar: CupertinoNavigationBar(
         automaticallyImplyLeading: false,
         padding: const EdgeInsetsDirectional.symmetric(horizontal: 8),
-        middle: const Text('Profil'),
-        trailing: SheetButton(
-          icon: CupertinoIcons.xmark,
-          label: 'Kapat',
-          onTap: () => closeFloatingSheet(context),
+        middle: Text(tx('Hesap', 'Account')),
+        trailing: CupertinoButton(
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          minimumSize: const Size(44, 44),
+          onPressed: () => closeFloatingSheet(context),
+          child: Text(tx('Bitti', 'Done'),
+              style: TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w600,
+                  color: accentOf(context))),
         ),
       ),
       child: SafeArea(
         bottom: false,
         child: ListenableBuilder(
-        listenable: Listenable.merge([_store, _updates]),
+        listenable: Listenable.merge(
+            [_store, _updates, SavedNewsStore.instance]),
         builder: (context, _) {
           final accent = teamColor(_store.favoriteTeam);
 
@@ -114,7 +120,7 @@ class _ProfileViewState extends State<ProfileView> {
                         subtitle:
                             '${_store.favoriteTeam} · ${_store.favoriteDriver}',
                         accent: accent,
-                        onTap: _openEdit,
+                        onTap: () => _push(const EditProfileView()),
                       ),
                     ],
                   ),
@@ -128,66 +134,59 @@ class _ProfileViewState extends State<ProfileView> {
                 ),
               ),
 
-              // 3. Kaydedilen haberler
-              SliverToBoxAdapter(
-                child: IosGlassSection(
+              // 3. Menü
+              SliverList.list(children: [
+                const FavoritesCard(),
+                IosGlassSection(children: [
+                  IosGlassTile(
+                    title: tx('Kaydedilen Haberler', 'Saved News'),
+                    trailing: SavedNewsStore.instance.items.isEmpty
+                        ? null
+                        : ValueTrailing(
+                            '${SavedNewsStore.instance.items.length}'),
+                    onTap: () => _push(const SavedNewsView()),
+                  ),
+                  IosGlassTile(
+                    title: tx('Verilerimi Aktar', 'Transfer My Data'),
+                    onTap: () => _push(const TransferView()),
+                  ),
+                ]),
+                IosGlassSection(children: [
+                  IosGlassTile(
+                    title: tx('Ayarlar', 'Settings'),
+                    onTap: () => _push(const SettingsView()),
+                  ),
+                ]),
+                IosGlassSection(children: [
+                  IosGlassTile(
+                    title: tx('Veri ve Gizlilik', 'Data & Privacy'),
+                    onTap: () => _push(const DataSourcesView()),
+                  ),
+                ]),
+                IosGlassSection(children: [
+                  IosGlassTile(
+                    title: tx('Çıkış Yap', 'Sign Out'),
+                    titleColor: CupertinoColors.destructiveRed,
+                    trailing: const SizedBox.shrink(),
+                    onTap: _confirmSignOut,
+                  ),
+                ]),
+              ]),
+
+              // 4. Uygulama bilgisi: boş kalan alanın dibinde
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.end,
                   children: [
-                    _ActionButton(
-                      icon: CupertinoIcons.bookmark_fill,
-                      text: 'Kaydedilen Haberler',
-                      onTap: () => Navigator.of(context).push(
-                        CupertinoPageRoute(
-                            builder: (_) => const SavedNewsView()),
-                      ),
-                    ),
+                    const _ProjectInfo(),
+                    if (_version case final v?)
+                      BuildNumberLabel(version: v.version, build: '${v.build}'),
+                    SizedBox(
+                        height: 12 + MediaQuery.paddingOf(context).bottom),
                   ],
                 ),
               ),
-
-              // 4. Ayarlar
-              SliverToBoxAdapter(
-                child: IosGlassSection(
-                  children: [
-                    _ActionButton(
-                      icon: CupertinoIcons.gear_alt_fill,
-                      text: 'Ayarlar',
-                      onTap: _openSettings,
-                    ),
-                  ],
-                ),
-              ),
-
-              // 5. Verilerimi Aktar
-              SliverToBoxAdapter(
-                child: IosGlassSection(
-                  children: [
-                    _ActionButton(
-                      icon: CupertinoIcons.arrow_right_arrow_left,
-                      text: 'Verilerimi Aktar',
-                      onTap: () => Navigator.of(context).push(
-                        CupertinoPageRoute(
-                            builder: (_) => const TransferView()),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
-              // 6. Çıkış Yap
-              SliverToBoxAdapter(
-                child: IosGlassSection(
-                  children: [
-                    _ActionButton(
-                      icon: CupertinoIcons.square_arrow_right,
-                      text: 'Çıkış Yap',
-                      color: CupertinoColors.destructiveRed,
-                      onTap: _confirmSignOut,
-                    ),
-                  ],
-                ),
-              ),
-
-              const SliverToBoxAdapter(child: SizedBox(height: 32)),
             ],
           );
         },
@@ -208,7 +207,7 @@ class ProfileButton extends StatelessWidget {
       builder: (context, _) => Semantics(
         container: true,
         button: true,
-        label: 'Profil',
+        label: tx('Profil', 'Profile'),
         excludeSemantics: true,
         child: CupertinoButton(
           padding: EdgeInsets.zero,
@@ -319,11 +318,11 @@ class _ProfileHeader extends StatelessWidget {
       leadingToTitle: 14,
       leading: ProfileAvatar(initial: initial, accent: accent, size: 60),
       title: Text(
-        name.isEmpty ? 'İsimsiz' : name,
+        name.isEmpty ? tx('İsimsiz', 'No name') : name,
         overflow: TextOverflow.ellipsis,
         style: TextStyle(
-          fontSize: 22,
-          fontWeight: FontWeight.w600,
+          fontSize: 20,
+          fontWeight: FontWeight.w500,
           letterSpacing: -0.4,
           color: label,
         ),
@@ -381,46 +380,6 @@ class ProfileAvatar extends StatelessWidget {
   }
 }
 
-/// Ortalanmış ikon + yazıdan oluşan satır butonu.
-class _ActionButton extends StatelessWidget {
-  final IconData icon;
-  final String text;
-  final Color? color;
-  final VoidCallback onTap;
-
-  const _ActionButton({
-    required this.icon,
-    required this.text,
-    required this.onTap,
-    this.color,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final c = CupertinoDynamicColor.resolve(
-        color ?? CupertinoColors.label, context);
-    return CupertinoListTile(
-      padding: const EdgeInsets.symmetric(vertical: 14.0),
-      title: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(icon, size: 19, color: c),
-          const SizedBox(width: 8),
-          Flexible(
-            child: Text(
-              text,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                  color: c, fontWeight: FontWeight.w600, fontSize: 16.0),
-            ),
-          ),
-        ],
-      ),
-      onTap: onTap,
-    );
-  }
-}
-
 /// "Değer  >" şeklinde sağ taraf (iOS Ayarlar satırı).
 class ValueTrailing extends StatelessWidget {
   final String value;
@@ -446,6 +405,42 @@ class ValueTrailing extends StatelessWidget {
         const SizedBox(width: 6),
         const CupertinoListTileChevron(),
       ],
+    );
+  }
+}
+
+/// Uygulamanın kısa tanıtımı.
+class _ProjectInfo extends StatelessWidget {
+  const _ProjectInfo();
+
+  @override
+  Widget build(BuildContext context) {
+    final secondary = CupertinoColors.secondaryLabel.resolveFrom(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(40, 10, 40, 0),
+      child: Column(
+        children: [
+          Image.asset('logo/eureka.png', width: 42, height: 42),
+          const SizedBox(height: 8),
+          Text(
+            'Project Eureka',
+            style: TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.w700,
+              color: CupertinoColors.label.resolveFrom(context),
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            tx('Türk F1 tutkunlarının haberleri, puan durumunu ve yarış '
+                'analizlerini tek yerden Türkçe takip edebilmesi için '
+                'geliştirilen açık kaynaklı bir uygulama.',
+                'An open source app made so that Turkish F1 fans can follow news, standings and race analysis in one place.'),
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 13, height: 1.4, color: secondary),
+          ),
+        ],
+      ),
     );
   }
 }

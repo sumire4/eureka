@@ -1,10 +1,14 @@
 import 'package:flutter/cupertino.dart';
 
+import '../../core/fold.dart';
 import '../../data/f1_circuits.dart';
 import '../../data/f1_grid.dart';
 import '../../services/profile_store.dart';
 import '../../widgets/liquid_glass_list.dart';
-import 'profile_view.dart' show ValueTrailing, legibleColor;
+import 'profile_view.dart' show ValueTrailing;
+import '../../core/lang.dart';
+import '../../services/favorites_store.dart';
+import '../search/search_index.dart';
 
 /// Favori pilot, takım ve pist satırları (profil düzenleme ekranında).
 /// Seçimler anında kaydedilir.
@@ -27,6 +31,13 @@ class FavoritesSection extends StatelessWidget {
     if (picked != null) onPicked(picked);
   }
 
+  /// Seçilen kayıt yıldızlılar arasına da girer.
+  static void _save(
+      SearchKind kind, String name, Future<void> Function(String) set) {
+    set(name);
+    FavoritesStore.instance.addAll(['${kind.name}:$name']);
+  }
+
   static List<_Group> _driverGroups(String favoriteTeam) {
     // Favori takımın pilotları en üstte gösterilir.
     final teams = [
@@ -39,22 +50,22 @@ class FavoritesSection extends StatelessWidget {
     ]);
 
     return [
-      _Group('Güncel Pilotlar', [
+      _Group(tx('Güncel Pilotlar', 'Current Drivers'), [
         for (final t in teams)
           for (final d in t.drivers) _Item(d, t.name, t.color),
       ]),
-      era("2010 ve Sonrası", (y) => y >= 2010),
-      era("1990'lar ve 2000'ler", (y) => y >= 1990 && y < 2010),
-      era("1970'ler ve 1980'ler", (y) => y >= 1970 && y < 1990),
-      era("1950'ler ve 1960'lar", (y) => y < 1970),
+      era(tx("2010 ve Sonrası", '2010 and Later'), (y) => y >= 2010),
+      era(tx("1990'lar ve 2000'ler", '1990s and 2000s'), (y) => y >= 1990 && y < 2010),
+      era(tx("1970'ler ve 1980'ler", '1970s and 1980s'), (y) => y >= 1970 && y < 1990),
+      era(tx("1950'ler ve 1960'lar", '1950s and 1960s'), (y) => y < 1970),
     ];
   }
 
   static List<_Group> _teamGroups() => [
-    _Group('Güncel Takımlar', [
+    _Group(tx('Güncel Takımlar', 'Current Teams'), [
       for (final t in kF1Teams) _Item(t.name, t.drivers.join(' · '), t.color),
     ]),
-    _Group('Eski Takımlar', [
+    _Group(tx('Eski Takımlar', 'Former Teams'), [
       for (final t in kLegacyTeams) _Item(t.name, t.years!, t.color),
     ]),
   ];
@@ -62,14 +73,15 @@ class FavoritesSection extends StatelessWidget {
   static List<_Group> _circuitGroups() {
     _Item item(F1Circuit c) => _Item(
       c.name,
-      '${c.country} · İlk GP ${c.firstGp}',
+      tx('${c.country} · İlk GP ${c.firstGp}',
+          '${tl(c.country)} · First GP ${c.firstGp}'),
       const Color(0xFFE10600),
     );
     return [
-      _Group('Güncel Pistler', [
+      _Group(tx('Güncel Pistler', 'Current Circuits'), [
         for (final c in kCircuits.where((c) => c.isCurrent)) item(c),
       ]),
-      _Group('Klasik Pistler', [
+      _Group(tx('Klasik Pistler', 'Classic Circuits'), [
         for (final c in kCircuits.where((c) => !c.isCurrent)) item(c),
       ]),
     ];
@@ -81,48 +93,41 @@ class FavoritesSection extends StatelessWidget {
     return ListenableBuilder(
       listenable: store,
       builder: (context, _) => IosGlassSection(
-        header: 'Favoriler',
-        footer: 'Avatarının rengi favori takımına göre belirlenir.',
+        header: tx('Favoriler', 'Favourites'),
+        footer: tx('Avatarının rengi favori takımına göre belirlenir.',
+            'Your avatar colour follows your favourite team.'),
         children: [
           IosGlassTile(
-            icon: CupertinoIcons.person_fill,
-            iconColor: legibleColor(
-              context,
-              teamColor(teamOfDriver(store.favoriteDriver) ?? ''),
-            ),
-            title: 'Pilot',
+            title: tx('Pilot', 'Driver'),
             trailing: ValueTrailing(store.favoriteDriver),
             onTap: () => _pick(
               context,
-              title: 'Favori Pilot',
+              title: tx('Favori Pilot', 'Favourite Driver'),
               selected: store.favoriteDriver,
               groups: _driverGroups(store.favoriteTeam),
-              onPicked: store.setDriver,
+              onPicked: (v) => _save(SearchKind.driver, v, store.setDriver),
             ),
           ),
           IosGlassTile(
-            icon: CupertinoIcons.flag_fill,
-            iconColor: legibleColor(context, teamColor(store.favoriteTeam)),
-            title: 'Takım',
+            title: tx('Takım', 'Team'),
             trailing: ValueTrailing(store.favoriteTeam),
             onTap: () => _pick(
               context,
-              title: 'Favori Takım',
+              title: tx('Favori Takım', 'Favourite Team'),
               selected: store.favoriteTeam,
               groups: _teamGroups(),
-              onPicked: store.setTeam,
+              onPicked: (v) => _save(SearchKind.team, v, store.setTeam),
             ),
           ),
           IosGlassTile(
-            icon: CupertinoIcons.map_pin_ellipse,
-            title: 'Pist',
-            trailing: ValueTrailing(store.favoriteCircuit),
+            title: tx('Pist', 'Circuit'),
+            trailing: ValueTrailing(tl(store.favoriteCircuit)),
             onTap: () => _pick(
               context,
-              title: 'Favori Pist',
+              title: tx('Favori Pist', 'Favourite Circuit'),
               selected: store.favoriteCircuit,
               groups: _circuitGroups(),
-              onPicked: store.setCircuit,
+              onPicked: (v) => _save(SearchKind.circuit, v, store.setCircuit),
             ),
           ),
         ],
@@ -142,25 +147,6 @@ class _Group {
   final String title;
   final List<_Item> items;
   const _Group(this.title, this.items);
-}
-
-/// Türkçe ve aksanlı harfleri yok sayarak arama yapar ("hakkinen" → Häkkinen).
-String _fold(String s) {
-  const map = {
-    'ı': 'i',
-    'ğ': 'g',
-    'ü': 'u',
-    'ş': 's',
-    'ö': 'o',
-    'ç': 'c',
-    'ä': 'a',
-    'é': 'e',
-    'á': 'a',
-    'ã': 'a',
-    'í': 'i',
-  };
-  final lower = s.replaceAll('İ', 'i').replaceAll('I', 'i').toLowerCase();
-  return lower.split('').map((c) => map[c] ?? c).join();
 }
 
 /// Aranabilir, onay işaretli iOS seçim listesi.
@@ -183,19 +169,19 @@ class _PickerViewState extends State<_PickerView> {
 
   @override
   Widget build(BuildContext context) {
-    final q = _fold(_query.trim());
+    final q = fold(_query.trim());
     final groups = [
       for (final g in widget.groups)
         _Group(g.title, [
           for (final i in g.items)
-            if (q.isEmpty || _fold('${i.name} ${i.subtitle}').contains(q)) i,
+            if (q.isEmpty || fold('${i.name} ${i.subtitle}').contains(q)) i,
         ]),
     ].where((g) => g.items.isNotEmpty).toList();
 
     return CupertinoPageScaffold(
       navigationBar: CupertinoNavigationBar(
         middle: Text(widget.title),
-        previousPageTitle: 'Geri',
+        previousPageTitle: tx('Geri', 'Back'),
       ),
       child: SafeArea(
         child: Column(
@@ -203,7 +189,7 @@ class _PickerViewState extends State<_PickerView> {
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
               child: CupertinoSearchTextField(
-                placeholder: 'Ara',
+                placeholder: tx('Ara', 'Search'),
                 onChanged: (v) => setState(() => _query = v),
               ),
             ),
@@ -211,7 +197,7 @@ class _PickerViewState extends State<_PickerView> {
               child: groups.isEmpty
                   ? Center(
                       child: Text(
-                        'Sonuç bulunamadı',
+                        tx('Sonuç bulunamadı', 'No results'),
                         style: TextStyle(
                           color: CupertinoColors.secondaryLabel.resolveFrom(
                             context,
@@ -276,7 +262,7 @@ class _CheckRow extends StatelessWidget {
           ),
         ),
       ),
-      title: Text(item.name),
+      title: Text(tl(item.name)),
       subtitle: Text(
         item.subtitle,
         style: TextStyle(

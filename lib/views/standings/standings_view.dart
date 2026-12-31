@@ -5,6 +5,7 @@ import '../../services/standings_service.dart';
 import '../../widgets/app_image.dart';
 import 'driver_detail_view.dart';
 import 'constructor_detail_view.dart';
+import '../../core/lang.dart';
 
 class StandingsView extends StatefulWidget {
   const StandingsView({super.key});
@@ -50,8 +51,8 @@ class _StandingsViewState extends State<StandingsView> {
         physics: const BouncingScrollPhysics(
             parent: AlwaysScrollableScrollPhysics()),
         slivers: [
-          const CupertinoSliverNavigationBar(
-            largeTitle: Text('Sıralamalar'),
+          CupertinoSliverNavigationBar(
+            largeTitle: Text(tx('Sıralamalar', 'Standings')),
             border: null,
           ),
           CupertinoSliverRefreshControl(
@@ -67,8 +68,8 @@ class _StandingsViewState extends State<StandingsView> {
                 child: CupertinoSlidingSegmentedControl<int>(
                   groupValue: _selectedSegment,
                   children: {
-                    0: _segment(0, CupertinoIcons.person_fill, 'Pilotlar'),
-                    1: _segment(1, CupertinoIcons.flag_fill, 'Takımlar'),
+                    0: _segment(0, CupertinoIcons.person_fill, tx('Pilotlar', 'Drivers')),
+                    1: _segment(1, CupertinoIcons.flag_fill, tx('Takımlar', 'Teams')),
                   },
                   onValueChanged: (val) {
                     if (val != null) setState(() => _selectedSegment = val);
@@ -131,7 +132,8 @@ class _StandingsViewState extends State<StandingsView> {
               child: Padding(
                 padding: const EdgeInsets.all(24.0),
                 child: Text(
-                  'Sıralama verisi alınamadı.\nLütfen internet bağlantınızı kontrol edin.',
+                  tx('Sıralama verisi alınamadı.\nLütfen internet bağlantınızı kontrol edin.',
+                      'Could not load the standings.\nPlease check your internet connection.'),
                   textAlign: TextAlign.center,
                   style: TextStyle(color: CupertinoColors.destructiveRed.resolveFrom(context)),
                 ),
@@ -141,15 +143,15 @@ class _StandingsViewState extends State<StandingsView> {
         }
         final drivers = snapshot.data ?? [];
         if (drivers.isEmpty) {
-          return const SliverFillRemaining(
-            child: Center(child: Text('Pilot sıralaması bulunamadı.')),
+          return SliverFillRemaining(
+            child: Center(child: Text(tx('Pilot sıralaması bulunamadı.', 'Driver standings not found.'))),
           );
         }
 
         return SliverToBoxAdapter(
           child: CupertinoListSection.insetGrouped(
-            header: const Text(
-              'GÜNCEL PİLOTLAR ŞAMPİYONASI',
+            header: Text(
+              tx('GÜNCEL PİLOTLAR ŞAMPİYONASI', 'DRIVERS\' CHAMPIONSHIP'),
               style: TextStyle(letterSpacing: 0.3),
             ),
             children: drivers.map((d) {
@@ -177,7 +179,8 @@ class _StandingsViewState extends State<StandingsView> {
               child: Padding(
                 padding: const EdgeInsets.all(24.0),
                 child: Text(
-                  'Markalar sıralaması alınamadı.\nLütfen internet bağlantınızı kontrol edin.',
+                  tx('Markalar sıralaması alınamadı.\nLütfen internet bağlantınızı kontrol edin.',
+                      'Could not load the constructor standings.\nPlease check your internet connection.'),
                   textAlign: TextAlign.center,
                   style: TextStyle(color: CupertinoColors.destructiveRed.resolveFrom(context)),
                 ),
@@ -187,15 +190,15 @@ class _StandingsViewState extends State<StandingsView> {
         }
         final constructors = snapshot.data ?? [];
         if (constructors.isEmpty) {
-          return const SliverFillRemaining(
-            child: Center(child: Text('Markalar sıralaması bulunamadı.')),
+          return SliverFillRemaining(
+            child: Center(child: Text(tx('Markalar sıralaması bulunamadı.', 'Constructor standings not found.'))),
           );
         }
 
         return SliverToBoxAdapter(
           child: CupertinoListSection.insetGrouped(
-            header: const Text(
-              'GÜNCEL MARKALAR ŞAMPİYONASI',
+            header: Text(
+              tx('GÜNCEL MARKALAR ŞAMPİYONASI', 'CONSTRUCTORS\' CHAMPIONSHIP'),
               style: TextStyle(letterSpacing: 0.3),
             ),
             children: constructors.map((c) {
@@ -364,7 +367,7 @@ class _StandingsViewState extends State<StandingsView> {
         style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
       ),
       subtitle: Text(
-        '${c.wins} Galibiyet',
+        tx('${c.wins} Galibiyet', '${c.wins} ${c.wins == 1 ? 'Win' : 'Wins'}'),
         style: const TextStyle(fontSize: 13),
       ),
       trailing: Row(

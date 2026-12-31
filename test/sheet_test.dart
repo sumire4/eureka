@@ -49,11 +49,11 @@ void main() {
 
     testWidgets('başlıktan aşağı çekince kapanır, az çekince kapanmaz', (t) async {
       await open(t);
-      await t.timedDrag(find.text('Profil'), const Offset(0, 60),
+      await t.timedDrag(find.text('Hesap'), const Offset(0, 60),
           const Duration(seconds: 1));
       await t.pumpAndSettle();
       expect(find.byType(ProfileView), findsOneWidget);
-      await t.timedDrag(find.text('Profil'), const Offset(0, 420),
+      await t.timedDrag(find.text('Hesap'), const Offset(0, 420),
           const Duration(milliseconds: 600));
       await t.pumpAndSettle();
       expect(find.byType(ProfileView), findsNothing);
@@ -66,7 +66,7 @@ void main() {
       expect(find.byType(ProfileView), findsNothing);
       await t.tap(find.byType(ProfileButton));
       await t.pumpAndSettle();
-      await t.tap(find.byIcon(CupertinoIcons.xmark));
+      await t.tap(find.text('Bitti'));
       await t.pumpAndSettle();
       expect(find.byType(ProfileView), findsNothing);
     });

@@ -18,6 +18,7 @@ import '../profile/profile_view.dart' show ProfileButton;
 import 'custom_feed_view.dart';
 import 'news_detail_view.dart';
 import 'race_detail_view.dart';
+import '../../core/lang.dart';
 
 const _purple = Color(0xFF8E2DE2);
 
@@ -109,7 +110,8 @@ class _NewsViewState extends State<NewsView> {
     Haptics.selectionClick();
     SharePlus.instance.share(
       ShareParams(
-        text: '${item.title}\n\nDetaylar: ${item.link}',
+        text: tx('${item.title}\n\nDetaylar: ${item.link}',
+            '${item.title}\n\nDetails: ${item.link}'),
         subject: item.title,
       ),
     );
@@ -145,12 +147,12 @@ class _NewsViewState extends State<NewsView> {
               // Büyük başlıkta düğme var; geçişte başlık uçurulmaz.
               transitionBetweenRoutes: false,
               alwaysShowMiddle: false,
-              middle: const Text('Haberler'),
+              middle: Text(tx('Haberler', 'News')),
               largeTitle: Padding(
                 padding: const EdgeInsets.only(right: 16),
                 child: Row(
                   children: [
-                    const Expanded(child: Text('Haberler')),
+                    Expanded(child: Text(tx('Haberler', 'News'))),
                     const ProfileButton(),
                   ],
                 ),
@@ -174,8 +176,9 @@ class _NewsViewState extends State<NewsView> {
                         ? const CupertinoActivityIndicator(radius: 14)
                         : Text(
                             _failed
-                                ? 'Haberler yüklenemedi.\nİnternet bağlantınızı kontrol edip aşağı çekerek yenileyin.'
-                                : 'Güncel haber bulunamadı.',
+                                ? tx('Haberler yüklenemedi.\nİnternet bağlantınızı kontrol edip aşağı çekerek yenileyin.',
+                                    'Could not load the news.\nCheck your internet connection and pull down to refresh.')
+                                : tx('Güncel haber bulunamadı.', 'No recent news found.'),
                             textAlign: TextAlign.center,
                             style: TextStyle(color: secondary, height: 1.4),
                           ),
@@ -252,7 +255,7 @@ class _NewsViewState extends State<NewsView> {
                     const SizedBox(width: 4),
                     Flexible(
                       child: Text(
-                        weather?.cityName ?? 'Yerel akış',
+                        weather?.cityName ?? tx('Yerel akış', 'Local feed'),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
@@ -293,7 +296,7 @@ class _NewsViewState extends State<NewsView> {
                 const SizedBox(height: 9),
                 FittedBox(
                   child: Text(
-                    race?.countdownText ?? (_raceLoaded ? 'Takvim yok' : '…'),
+                    race?.countdownText ?? (_raceLoaded ? tx('Takvim yok', 'No calendar') : '…'),
                     style: const TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.w800,
@@ -303,7 +306,7 @@ class _NewsViewState extends State<NewsView> {
                 ),
                 const SizedBox(height: 3),
                 Text(
-                  race?.circuitName ?? 'Sıradaki yarış',
+                  race?.circuitName ?? tx('Sıradaki yarış', 'Next race'),
                   textAlign: TextAlign.center,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -338,7 +341,7 @@ class _NewsViewState extends State<NewsView> {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(30, 20, 16, 8),
             child: Text(
-              'Diğer Gelişmeler',
+              tx('Diğer Gelişmeler', 'More Stories'),
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
@@ -433,7 +436,7 @@ class _NewsViewState extends State<NewsView> {
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(
-                      'Öne Çıkan',
+                      tx('Öne Çıkan', 'Featured'),
                       style: TextStyle(
                         fontSize: 11.5,
                         fontWeight: FontWeight.w700,
@@ -443,7 +446,7 @@ class _NewsViewState extends State<NewsView> {
                   ),
                 Expanded(
                   child: Text(
-                    item.pubDate,
+                    newsDate(item.pubDate),
                     style: TextStyle(fontSize: 12, color: secondary),
                   ),
                 ),
@@ -508,7 +511,7 @@ class _NewsViewState extends State<NewsView> {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    item.pubDate,
+                    newsDate(item.pubDate),
                     style: TextStyle(
                       fontSize: 12,
                       color: CupertinoColors.secondaryLabel.resolveFrom(context),
@@ -587,9 +590,9 @@ class _AiSummarySheetState extends State<_AiSummarySheet> {
               children: [
                 const Icon(CupertinoIcons.sparkles, color: _purple, size: 20),
                 const SizedBox(width: 8),
-                const Expanded(
+                Expanded(
                   child: Text(
-                    'Haber Özeti',
+                    tx('Haber Özeti', 'Story Summary'),
                     style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
                   ),
                 ),
@@ -624,7 +627,8 @@ class _AiSummarySheetState extends State<_AiSummarySheet> {
                   return Padding(
                     padding: const EdgeInsets.only(bottom: 8),
                     child: Text(
-                      'Özet alınamadı. İnternet bağlantınızı ve Ayarlar\'daki Gemini anahtarınızı kontrol edin.',
+                      tx('Özet alınamadı. İnternet bağlantınızı ve Ayarlar\'daki Gemini anahtarınızı kontrol edin.',
+                          'Could not get the summary. Check your internet connection and the Gemini key in Settings.'),
                       style:
                           TextStyle(fontSize: 14, height: 1.35, color: secondary),
                     ),
@@ -633,9 +637,9 @@ class _AiSummarySheetState extends State<_AiSummarySheet> {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _bullet(context, 'Öne çıkan', s.highlight),
-                    _bullet(context, 'Etkisi', s.impact),
-                    _bullet(context, 'Son durum', s.status),
+                    _bullet(context, tx('Öne çıkan', 'Highlight'), s.highlight),
+                    _bullet(context, tx('Etkisi', 'Impact'), s.impact),
+                    _bullet(context, tx('Son durum', 'Latest'), s.status),
                   ],
                 );
               },
@@ -648,8 +652,8 @@ class _AiSummarySheetState extends State<_AiSummarySheet> {
                 borderRadius: BorderRadius.circular(14),
                 padding: const EdgeInsets.symmetric(vertical: 12),
                 onPressed: widget.onOpen,
-                child: const Text(
-                  'Haberi Aç',
+                child: Text(
+                  tx('Haberi Aç', 'Open Story'),
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w600,

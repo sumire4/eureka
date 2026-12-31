@@ -4,6 +4,7 @@ import '../../services/saved_news_store.dart';
 import '../../widgets/app_image.dart';
 import '../../widgets/liquid_glass_list.dart';
 import 'news_detail_view.dart';
+import '../../core/lang.dart';
 
 /// Profildeki "Kaydedilen Haberler" ekranı.
 class SavedNewsView extends StatelessWidget {
@@ -14,9 +15,9 @@ class SavedNewsView extends StatelessWidget {
     final store = SavedNewsStore.instance;
     final secondary = CupertinoColors.secondaryLabel.resolveFrom(context);
     return CupertinoPageScaffold(
-      navigationBar: const CupertinoNavigationBar(
-        middle: Text('Kaydedilen Haberler'),
-        previousPageTitle: 'Profil',
+      navigationBar: CupertinoNavigationBar(
+        middle: Text(tx('Kaydedilen Haberler', 'Saved News')),
+        previousPageTitle: tx('Hesap', 'Account'),
       ),
       child: SafeArea(
         child: ListenableBuilder(
@@ -28,7 +29,8 @@ class SavedNewsView extends StatelessWidget {
                 child: Padding(
                   padding: const EdgeInsets.all(40),
                   child: Text(
-                    'Haberlerdeki yer imi simgesine dokunduğunuzda haber burada görünür.',
+                    tx('Haberlerdeki yer imi simgesine dokunduğunuzda haber burada görünür.',
+                        'Tap the bookmark icon on a story and it will appear here.'),
                     textAlign: TextAlign.center,
                     style: TextStyle(color: secondary, height: 1.4),
                   ),
@@ -64,7 +66,7 @@ class SavedNewsView extends StatelessWidget {
                           style: const TextStyle(
                               fontSize: 15, fontWeight: FontWeight.w600),
                         ),
-                        subtitle: Text(item.pubDate),
+                        subtitle: Text(newsDate(item.pubDate)),
                         trailing: CupertinoButton(
                           padding: EdgeInsets.zero,
                           onPressed: () => store.toggle(item),

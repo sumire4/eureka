@@ -7,19 +7,25 @@ import '../../services/season_stats.dart';
 import '../../services/standings_service.dart';
 import '../../widgets/app_image.dart';
 import '../profile/profile_view.dart' show legibleColor;
+import '../search/career_widgets.dart';
 import 'detail_widgets.dart';
 import 'season_widgets.dart';
+import '../../core/lang.dart';
+import '../../widgets/favorite_button.dart';
 
 /// Ergast uyruğu → (bayrak kodu, Türkçe ülke adı)
-const _nations = {
+const nations = {
   'American': ('us', 'ABD'),
   'Argentine': ('ar', 'Arjantin'),
   'Argentinian': ('ar', 'Arjantin'),
   'Australian': ('au', 'Avustralya'),
+  'Austrian': ('at', 'Avusturya'),
+  'Belgian': ('be', 'Belçika'),
   'Brazilian': ('br', 'Brezilya'),
   'British': ('gb', 'Birleşik Krallık'),
   'Canadian': ('ca', 'Kanada'),
   'Chinese': ('cn', 'Çin'),
+  'Colombian': ('co', 'Kolombiya'),
   'Danish': ('dk', 'Danimarka'),
   'Dutch': ('nl', 'Hollanda'),
   'Finnish': ('fi', 'Finlandiya'),
@@ -30,14 +36,21 @@ const _nations = {
   'Mexican': ('mx', 'Meksika'),
   'Monegasque': ('mc', 'Monako'),
   'New Zealander': ('nz', 'Yeni Zelanda'),
+  'Polish': ('pl', 'Polonya'),
+  'Russian': ('ru', 'Rusya'),
+  'South African': ('za', 'Güney Afrika'),
   'Spanish': ('es', 'İspanya'),
   'Swedish': ('se', 'İsveç'),
   'Thai': ('th', 'Tayland'),
+  'Venezuelan': ('ve', 'Venezuela'),
 };
 
 class DriverDetailView extends StatefulWidget {
   final DriverStanding driver;
-  const DriverDetailView({super.key, required this.driver});
+  /// Boşsa Sıralamalar.
+  final String? backTitle;
+  const DriverDetailView(
+      {super.key, required this.driver, this.backTitle});
 
   @override
   State<DriverDetailView> createState() => _DriverDetailViewState();
@@ -51,7 +64,7 @@ class _DriverDetailViewState extends State<DriverDetailView> {
   /// ona bağlıdır ve sırayla yüklenir.
   Future<_DriverSeason> _load() async {
     final races = await _stats.driverRaces(widget.driver.driverId);
-    if (races.isEmpty) throw StateError('Sonuç yok');
+    if (races.isEmpty) throw StateError(tx('Sonuç yok', 'No results'));
     final n = races.last.number;
     return _DriverSeason(
       races: races,
@@ -71,9 +84,9 @@ class _DriverDetailViewState extends State<DriverDetailView> {
     final speed = await _quiet(_stats.topSpeed(n));
     final pit = await _quiet(_stats.pits([n]));
     final list = [
-      if (overtakes != null) ('$overtakes', 'Geçiş'),
-      if (speed != null) ('${speed.kmh}', 'En yüksek hız\n(km/sa)'),
-      if (pit != null) ('${decimalTr(pit.best)} sn', 'En hızlı pit'),
+      if (overtakes != null) ('$overtakes', tx('Geçiş', 'Overtakes')),
+      if (speed != null) ('${speed.kmh}', tx('En yüksek hız\n(km/sa)', 'Top speed\n(km/h)')),
+      if (pit != null) (tx('${decimalTr(pit.best)} sn', '${decimalTr(pit.best)} s'), tx('En hızlı pit', 'Fastest stop')),
     ];
     return list.isEmpty ? null : list;
   }
@@ -85,8 +98,8 @@ class _DriverDetailViewState extends State<DriverDetailView> {
     if (b == null) return null;
     final now = DateTime.now();
     final had = now.month > b.month || (now.month == b.month && now.day >= b.day);
-    String two(int v) => '$v'.padLeft(2, '0');
-    return '${two(b.day)}.${two(b.month)}.${b.year} (${now.year - b.year - (had ? 0 : 1)} yaş)';
+    final age = now.year - b.year - (had ? 0 : 1);
+    return '${fullDate(b)} (${tx('$age yaş', 'age $age')})';
   }
 
   @override
@@ -94,12 +107,13 @@ class _DriverDetailViewState extends State<DriverDetailView> {
     final d = widget.driver;
     final team = teamProfileOf(d.constructorName);
     final color = legibleColor(context, team?.color ?? accentOf(context));
-    final nation = _nations[d.nationality];
+    final nation = nations[d.nationality];
 
     return CupertinoPageScaffold(
       navigationBar: CupertinoNavigationBar(
         middle: Text(d.fullName),
-        previousPageTitle: 'Sıralamalar',
+        previousPageTitle: widget.backTitle ?? tx('Sıralamalar', 'Standings'),
+        trailing: FavoriteButton.driverId(d.driverId),
       ),
       child: SafeArea(
         bottom: false,
@@ -125,18 +139,18 @@ class _DriverDetailViewState extends State<DriverDetailView> {
                   )
                 else ...[
                   SeasonSection(
-                    title: 'Yarış Yarış',
+                    title: tx('Yarış Yarış', 'Race by Race'),
                     future: Future.value(s.races),
                     builder: (_, races) => RaceStrip(races: races, color: color),
                   ),
                   SeasonSection(
-                    title: 'Sezon Özeti',
+                    title: tx('Sezon Özeti', 'Season Summary'),
                     future: s.summary,
                     loadingHeight: 134,
                     builder: (_, stats) => StatGrid(stats),
                   ),
                   SeasonSection(
-                    title: 'Puan Gelişimi',
+                    title: tx('Puan Gelişimi', 'Points Progress'),
                     future: s.points,
                     loadingHeight: 196,
                     builder: (_, p) => PointsChart(
@@ -145,27 +159,35 @@ class _DriverDetailViewState extends State<DriverDetailView> {
                         name: d.code.isEmpty ? d.fullName : d.code),
                   ),
                   SeasonSection(
-                    title: 'Takım Arkadaşına Karşı',
-                    footer: 'Birlikte yarıştıkları hafta sonları. "Yarış" '
+                    title: tx('Takım Arkadaşına Karşı', 'Versus Team-mate'),
+                    footer: tx('Birlikte yarıştıkları hafta sonları. "Yarış" '
                         'yalnızca ikisinin de bitirdiği yarışları sayar.',
+                        'Weekends they raced together. "Race" only counts races both of them finished.'),
                     future: s.duel,
                     loadingHeight: 180,
                     builder: (_, duel) => DuelCard(duel: duel, color: color),
                   ),
                   SeasonSection(
-                    title: 'Pistte',
-                    footer: 'Geçişlere rakiplerin pit stopları sırasında '
+                    title: tx('Pistte', 'On Track'),
+                    footer: tx('Geçişlere rakiplerin pit stopları sırasında '
                         'kazanılan yerler de dahil olabilir.',
+                        'Overtakes may include places gained while rivals were in the pits.'),
                     future: s.style,
                     builder: (_, stats) => StatGrid(stats),
                   ),
                   SeasonSection(
-                    title: 'Yarışlarda Lastik Kullanımı',
+                    title: tx('Yarışlarda Lastik Kullanımı', 'Tyre Use in Races'),
                     future: s.tyres,
                     loadingHeight: 74,
                     builder: (_, laps) => TyreUsage(laps),
                   ),
                 ],
+                HistorySections((context, all) {
+                  final h = all.driverById(d.driverId);
+                  return h == null
+                      ? const []
+                      : careerSections(context, h, all, active: true);
+                }),
                 if (team != null)
                   TeamCarCard(
                     team: team,
@@ -173,11 +195,11 @@ class _DriverDetailViewState extends State<DriverDetailView> {
                     color: color,
                     driverNumber: number,
                   ),
-                InfoCard(title: 'Pilot', rows: [
-                  if (nation != null) ('Ülke', nation.$2),
-                  if (_birth != null) ('Doğum tarihi', _birth!),
-                  if (number.isNotEmpty) ('Yarış numarası', number),
-                  if (d.code.isNotEmpty) ('Yayın kısaltması', d.code),
+                InfoCard(title: tx('Pilot', 'Driver'), rows: [
+                  if (nation != null) (tx('Ülke', 'Country'), nation.$2),
+                  if (_birth != null) (tx('Doğum tarihi', 'Date of birth'), _birth!),
+                  if (number.isNotEmpty) (tx('Yarış numarası', 'Race number'), number),
+                  if (d.code.isNotEmpty) (tx('Yayın kısaltması', 'TV abbreviation'), d.code),
                 ]),
               ],
             );
@@ -209,12 +231,12 @@ class _DriverSeason {
     final s = SeasonSummary.of(races);
     String avg(double? v) => v == null ? '—' : decimalTr(v);
     return [
-      ('${s.podiums}', 'Podyum'),
-      (q == null ? '—' : '${q.first}', 'Sıralama\nbirinciliği'),
-      ('${s.fastestLaps}', 'En hızlı tur'),
-      (avg(s.avgGrid), 'Ortalama\nstart'),
-      (avg(s.avgFinish), 'Ortalama\nbitiş'),
-      ('${s.outs}', 'Yarış dışı'),
+      ('${s.podiums}', tx('Podyum', 'Podiums')),
+      (q == null ? '—' : '${q.first}', tx('Sıralama\nbirinciliği', 'Qualifying\nfirst places')),
+      ('${s.fastestLaps}', tx('En hızlı tur', 'Fastest laps')),
+      (avg(s.avgGrid), tx('Ortalama\nstart', 'Average\ngrid')),
+      (avg(s.avgFinish), tx('Ortalama\nbitiş', 'Average\nfinish')),
+      ('${s.outs}', tx('Yarış dışı', 'Retirements')),
     ];
   });
 }

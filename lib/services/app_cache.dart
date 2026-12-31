@@ -1,4 +1,5 @@
 import 'dart:io';
+import '../core/lang.dart';
 
 import 'package:flutter/painting.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
@@ -38,6 +39,6 @@ abstract final class AppCache {
   /// 1536000 → "1,5 MB"
   static String label(int bytes) {
     if (bytes < 1024 * 100) return '0 MB';
-    return '${(bytes / (1024 * 1024)).toStringAsFixed(1).replaceAll('.', ',')} MB';
+    return '${decimalText((bytes / (1024 * 1024)).toStringAsFixed(1))} MB';
   }
 }

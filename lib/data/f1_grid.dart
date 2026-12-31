@@ -1,4 +1,5 @@
 import 'package:flutter/cupertino.dart';
+import '../core/lang.dart';
 
 /// Takım ve pilot listeleri (güncel kadro + eski takımlar ve efsaneler).
 /// Sezon değiştiğinde yalnızca bu dosyayı güncellemek yeterli.
@@ -23,7 +24,8 @@ class F1LegacyDriver {
   const F1LegacyDriver(this.name, this.team, this.from, this.to, [this.titles = 0]);
 
   String get subtitle =>
-      '$team · $from–$to${titles > 0 ? ' · $titles× şampiyon' : ''}';
+      tx('$team · $from–$to${titles > 0 ? ' · $titles× şampiyon' : ''}',
+          '$team · $from–$to${titles > 0 ? ' · $titles× champion' : ''}');
 }
 
 /// 2026 kadrosu.

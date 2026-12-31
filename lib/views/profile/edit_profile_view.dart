@@ -6,6 +6,7 @@ import '../../widgets/ios_glass_dialog.dart';
 import '../../widgets/liquid_glass_list.dart';
 import 'favorites_view.dart';
 import 'profile_view.dart' show ProfileAvatar;
+import '../../core/lang.dart';
 
 /// iOS Kişiler "Düzenle" ekranı tarzı modal: Vazgeç / Bitti.
 class EditProfileView extends StatefulWidget {
@@ -49,10 +50,11 @@ class _EditProfileViewState extends State<EditProfileView> {
     }
     showIosGlassDialog(
       context: context,
-      title: 'Değişiklikler kaydedilmesin mi?',
-      message: 'Adınızda yaptığınız değişiklik kaybolacak.',
-      cancelText: 'Düzenle',
-      confirmText: 'At',
+      title: tx('Değişiklikler kaydedilmesin mi?', 'Discard changes?'),
+      message: tx('Adınızda yaptığınız değişiklik kaybolacak.',
+          'The change to your name will be lost.'),
+      cancelText: tx('Düzenle', 'Keep Editing'),
+      confirmText: tx('At', 'Discard'),
       isDestructive: true,
       onConfirm: nav.pop,
     );
@@ -70,14 +72,14 @@ class _EditProfileViewState extends State<EditProfileView> {
           leading: CupertinoButton(
             padding: EdgeInsets.zero,
             onPressed: _cancel,
-            child: const Text('Vazgeç'),
+            child: Text(tx('Vazgeç', 'Cancel')),
           ),
-          middle: const Text('Profili Düzenle'),
+          middle: Text(tx('Profili Düzenle', 'Edit Profile')),
           trailing: CupertinoButton(
             padding: EdgeInsets.zero,
             onPressed: _canSave ? _save : null,
-            child: const Text(
-              'Bitti',
+            child: Text(
+              tx('Bitti', 'Done'),
               style: TextStyle(fontWeight: FontWeight.w600),
             ),
           ),
@@ -98,11 +100,11 @@ class _EditProfileViewState extends State<EditProfileView> {
                 ),
                 const SizedBox(height: 12),
                 IosGlassSection(
-                  header: 'Kullanıcı Adı',
+                  header: tx('Kullanıcı Adı', 'Username'),
                   children: [
                     CupertinoTextField(
                       controller: _nameCtrl,
-                      placeholder: 'Adınız',
+                      placeholder: tx('Adınız', 'Your name'),
                       maxLength: 32,
                       textCapitalization: TextCapitalization.words,
                       textInputAction: TextInputAction.done,

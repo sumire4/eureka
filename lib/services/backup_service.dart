@@ -4,8 +4,10 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/news_model.dart';
+import 'favorites_store.dart';
 import 'profile_store.dart';
 import 'saved_news_store.dart';
+import '../core/lang.dart';
 
 class BackupException implements Exception {
   final String message;
@@ -20,7 +22,9 @@ class BackupData {
   final Map<String, dynamic> profile;
   final List<NewsItem> savedNews;
   final List<String> rssFeeds;
-  const BackupData(this.exportedAt, this.profile, this.savedNews, this.rssFeeds);
+  final List<String> favorites;
+  const BackupData(this.exportedAt, this.profile, this.savedNews, this.rssFeeds,
+      [this.favorites = const []]);
 }
 
 /// Eureka'lar arasında veri taşıyan `.json` yedek dosyası.
@@ -43,12 +47,13 @@ class BackupService {
       'savedNews': [
         for (final n in SavedNewsStore.instance.items) n.toJson(),
       ],
+      'favorites': FavoritesStore.instance.keys,
       'rssFeeds': prefs.getStringList(rssKey) ?? <String>[],
     }));
   }
 
   static BackupData parse(Uint8List bytes) {
-    const invalid = BackupException('Bu dosya bir Eureka yedeği değil.');
+    final invalid = BackupException(tx('Bu dosya bir Eureka yedeği değil.', 'This file is not a Eureka backup.'));
     if (bytes.length > _maxBytes) throw invalid;
 
     final Object? root;
@@ -61,25 +66,29 @@ class BackupService {
       throw invalid;
     }
     if (root['format'] > _format) {
-      throw const BackupException(
-          'Bu yedek daha yeni bir sürümle alınmış. Önce uygulamayı güncelleyin.');
+      throw BackupException(
+          tx('Bu yedek daha yeni bir sürümle alınmış. Önce uygulamayı güncelleyin.',
+              'This backup was made with a newer version. Update the app first.'));
     }
 
     final profile = root['profile'];
     final feeds = root['rssFeeds'];
+    final favorites = root['favorites'];
     return BackupData(
       DateTime.tryParse('${root['exportedAt']}')?.toLocal(),
       profile is Map ? Map<String, dynamic>.from(profile) : {},
       SavedNewsStore.parseList(root['savedNews']),
       feeds is List ? feeds.whereType<String>().where(isWebUrl).toList() : [],
+      favorites is List ? favorites.whereType<String>().toList() : [],
     );
   }
 
-  /// Profil ve ayarlar yedektekiyle değişir; haberler ve RSS akışları
+  /// Profil ve ayarlar yedektekiyle değişir; haberler, favoriler ve RSS akışları
   /// mevcutların üzerine eklenir, hiçbir kayıt silinmez.
   static Future<void> restore(BackupData data) async {
     await ProfileStore.instance.restoreBackup(data.profile);
     await SavedNewsStore.instance.merge(data.savedNews);
+    await FavoritesStore.instance.addAll(data.favorites);
     final prefs = await SharedPreferences.getInstance();
     await prefs.setStringList(rssKey, {
       ...?prefs.getStringList(rssKey),

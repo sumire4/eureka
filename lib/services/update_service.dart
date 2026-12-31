@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:open_filex/open_filex.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider/path_provider.dart';
+import '../core/lang.dart';
 
 /// GitHub Releases üzerinden güncelleme kontrolü.
 ///
@@ -95,14 +96,16 @@ class UpdateService {
     ).timeout(const Duration(seconds: 15));
 
     if (res.statusCode == 404) {
-      throw const UpdateException('Henüz yayınlanmış bir sürüm bulunamadı.',
+      throw UpdateException(tx('Henüz yayınlanmış bir sürüm bulunamadı.',
+          'No published release found yet.'),
           noRelease: true);
     }
     if (res.statusCode == 403) {
-      throw const UpdateException('GitHub istek sınırına ulaşıldı. Biraz sonra tekrar deneyin.');
+      throw UpdateException(tx('GitHub istek sınırına ulaşıldı. Biraz sonra tekrar deneyin.',
+          'GitHub rate limit reached. Try again in a moment.'));
     }
     if (res.statusCode != 200) {
-      throw UpdateException('Sunucu hatası (${res.statusCode}).');
+      throw UpdateException(tx('Sunucu hatası (${res.statusCode}).', 'Server error (${res.statusCode}).'));
     }
 
     final latest = ReleaseInfo.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
@@ -131,7 +134,7 @@ class UpdateService {
         required void Function(double progress) onProgress,
       }) async {
     final url = release.apkUrl;
-    if (url == null) throw const UpdateException('Bu sürümde APK dosyası yok.');
+    if (url == null) throw UpdateException(tx('Bu sürümde APK dosyası yok.', 'This release has no APK file.'));
 
     final dir = await getTemporaryDirectory();
     final file = File('${dir.path}/f1-update-${release.version}.apk');
@@ -141,7 +144,8 @@ class UpdateService {
     try {
       final resp = await client.send(http.Request('GET', Uri.parse(url)));
       if (resp.statusCode != 200) {
-        throw UpdateException('İndirme başarısız (${resp.statusCode}).');
+        throw UpdateException(tx('İndirme başarısız (${resp.statusCode}).',
+            'Download failed (${resp.statusCode}).'));
       }
       final total = resp.contentLength ?? release.apkSize ?? 0;
       var received = 0;
@@ -162,7 +166,8 @@ class UpdateService {
   static Future<void> installApk(String path) async {
     final r = await OpenFilex.open(path, type: 'application/vnd.android.package-archive');
     if (r.type != ResultType.done) {
-      throw UpdateException('Yükleyici açılamadı: ${r.message}');
+      throw UpdateException(tx('Yükleyici açılamadı: ${r.message}',
+          'Could not open the installer: ${r.message}'));
     }
   }
 }
@@ -208,7 +213,7 @@ class UpdateStatus extends ChangeNotifier {
     } catch (e) {
       error = e is UpdateException
           ? e.message
-          : 'Güncellemeler denetlenemedi.';
+          : tx('Güncellemeler denetlenemedi.', 'Could not check for updates.');
     } finally {
       checking = false;
       notifyListeners();

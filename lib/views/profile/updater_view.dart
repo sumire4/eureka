@@ -4,6 +4,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../services/update_service.dart';
+import '../../core/lang.dart';
 
 enum _Phase { checking, upToDate, available, downloading, readyToInstall, noRelease, error }
 
@@ -53,7 +54,8 @@ class _UpdaterViewState extends State<UpdaterView> {
       setState(() {
         _error = e is UpdateException
             ? e.message
-            : 'Güncellemeler denetlenemedi. İnternet bağlantınızı kontrol edin.';
+            : tx('Güncellemeler denetlenemedi. İnternet bağlantınızı kontrol edin.',
+                'Could not check for updates. Check your internet connection.');
         _phase = e is UpdateException && e.noRelease
             ? _Phase.noRelease
             : _Phase.error;
@@ -91,7 +93,7 @@ class _UpdaterViewState extends State<UpdaterView> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = e is UpdateException ? e.message : 'İndirme başarısız oldu.';
+        _error = e is UpdateException ? e.message : tx('İndirme başarısız oldu.', 'Download failed.');
         _phase = _Phase.error;
       });
     }
@@ -116,9 +118,9 @@ class _UpdaterViewState extends State<UpdaterView> {
     return CupertinoPageScaffold(
       backgroundColor:
       CupertinoColors.systemGroupedBackground.resolveFrom(context),
-      navigationBar: const CupertinoNavigationBar(
-        middle: Text('Yazılım Güncelleme'),
-        previousPageTitle: 'Ayarlar',
+      navigationBar: CupertinoNavigationBar(
+        middle: Text(tx('Yazılım Güncelleme', 'Software Update')),
+        previousPageTitle: tx('Ayarlar', 'Settings'),
       ),
       child: SafeArea(
         child: ListView(
@@ -141,12 +143,12 @@ class _UpdaterViewState extends State<UpdaterView> {
       case _Phase.upToDate:
       case _Phase.noRelease:
         return [
-          ..._header(context, 'Güncelsiniz', tick: true),
+          ..._header(context, tx('Güncelsiniz', 'You\'re Up to Date'), tick: true),
           _checkButton(),
         ];
       case _Phase.error:
         return [
-          ..._header(context, 'Kontrol edilemedi', detail: _error),
+          ..._header(context, tx('Kontrol edilemedi', 'Could not check'), detail: _error),
           _checkButton(),
         ];
       case _Phase.available:
@@ -192,22 +194,22 @@ class _UpdaterViewState extends State<UpdaterView> {
   }
 
   Widget _checkButton() =>
-      _card([_button('Güncellemeleri Kontrol Edin', _check)]);
+      _card([_button(tx('Güncellemeleri Kontrol Edin', 'Check for Updates'), _check)]);
 
   List<Widget> _release(BuildContext context) {
     final r = _result!.latest;
 
     final String action;
     if (_phase == _Phase.readyToInstall) {
-      action = 'Şimdi Yükle';
+      action = tx('Şimdi Yükle', 'Install Now');
     } else if (_isAndroid && r.apkUrl != null) {
-      action = 'İndir ve Yükle';
+      action = tx('İndir ve Yükle', 'Download and Install');
     } else {
-      action = 'GitHub\'da Görüntüle';
+      action = tx('GitHub\'da Görüntüle', 'View on GitHub');
     }
 
     return [
-      ..._header(context, 'Yeni sürüm mevcut', newVersion: r.version),
+      ..._header(context, tx('Yeni sürüm mevcut', 'New version available'), newVersion: r.version),
       if (r.notes.isNotEmpty)
         _card([
           Padding(
@@ -219,7 +221,8 @@ class _UpdaterViewState extends State<UpdaterView> {
         if (_phase == _Phase.downloading)
           Padding(
             padding: const EdgeInsets.all(14),
-            child: Text('İndiriliyor… %${(_progress * 100).round()}',
+            child: Text(tx('İndiriliyor… %${(_progress * 100).round()}',
+                'Downloading… ${(_progress * 100).round()}%'),
                 textAlign: TextAlign.center,
                 style: _style(context, 17, secondary: true)),
           )

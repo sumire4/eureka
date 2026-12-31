@@ -7,6 +7,7 @@ import 'package:share_plus/share_plus.dart';
 import '../../services/backup_service.dart';
 import '../../widgets/ios_glass_dialog.dart';
 import '../../widgets/liquid_glass_list.dart';
+import '../../core/lang.dart';
 
 /// "Verilerimi Aktar": yedeği dışa aktarma ve geri yükleme.
 /// Sistem dosya seçicisi iCloud Drive ve Google Drive'ı da gösterir.
@@ -27,9 +28,9 @@ class _TransferViewState extends State<TransferView> {
     try {
       await job();
     } on BackupException catch (e) {
-      _message('Yedek Açılamadı', e.message);
+      _message(tx('Yedek Açılamadı', 'Could Not Open Backup'), e.message);
     } catch (_) {
-      _message('İşlem Tamamlanamadı', 'Lütfen tekrar deneyin.');
+      _message(tx('İşlem Tamamlanamadı', 'Something Went Wrong'), tx('Lütfen tekrar deneyin.', 'Please try again.'));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -45,7 +46,7 @@ class _TransferViewState extends State<TransferView> {
         actions: [
           CupertinoDialogAction(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Tamam'),
+            child: Text(tx('Tamam', 'OK')),
           ),
         ],
       ),
@@ -59,8 +60,9 @@ class _TransferViewState extends State<TransferView> {
       mimeType: 'application/json',
     );
     if (uri != null) {
-      _message('Yedek Kaydedildi',
-          'Bu dosyayı başka bir Eureka uygulamasında "Yedekten Geri Yükle" ile açabilirsiniz.');
+      _message(tx('Yedek Kaydedildi', 'Backup Saved'),
+          tx('Bu dosyayı başka bir Eureka uygulamasında "Yedekten Geri Yükle" ile açabilirsiniz.',
+              'You can open this file in another Eureka app with "Restore from Backup".'));
     }
   }
 
@@ -87,31 +89,35 @@ class _TransferViewState extends State<TransferView> {
     if (!mounted) return;
 
     final d = backup.exportedAt;
-    final date = d == null ? '' : '${d.day}.${d.month}.${d.year} tarihli yedek: ';
+    final date = d == null ? '' : tx('${fullDate(d)} tarihli yedek: ', 'Backup from ${fullDate(d)}: ');
     final ok = await showIosGlassDialog<bool>(
       context: context,
-      title: 'Yedek Geri Yüklensin mi?',
-      message: '${date}profil, ayarlar, ${backup.savedNews.length} kayıtlı haber ve '
+      title: tx('Yedek Geri Yüklensin mi?', 'Restore Backup?'),
+      message: tx('${date}profil, ayarlar, ${backup.savedNews.length} kayıtlı haber ve '
           '${backup.rssFeeds.length} RSS akışı. Profil ve ayarlarınız yedektekiyle '
           'değişir, kayıtlı haberleriniz silinmez.',
-      confirmText: 'Geri Yükle',
+          '${date}profile, settings, ${backup.savedNews.length} saved stories and ${backup.rssFeeds.length} RSS feeds. Your profile and settings will be replaced; your saved news is kept.'),
+      confirmText: tx('Geri Yükle', 'Restore'),
     );
     if (ok != true) return;
     await BackupService.restore(backup);
-    _message('Geri Yüklendi', 'Verileriniz bu cihaza aktarıldı.');
+    _message(tx('Geri Yüklendi', 'Restored'), tx('Verileriniz bu cihaza aktarıldı.',
+        'Your data has been moved to this device.'));
   }
 
   @override
   Widget build(BuildContext context) {
     final cloud = Platform.isIOS
-        ? 'iCloud Yedekleme açıksa Eureka verileriniz cihaz yedeğinize kendiliğinden eklenir.'
-        : 'Android yedeklemesi açıksa Eureka verileriniz Google hesabınıza kendiliğinden '
-            'yedeklenir ve uygulamayı yeniden kurduğunuzda geri gelir.';
+        ? tx('iCloud Yedekleme açıksa Eureka verileriniz cihaz yedeğinize kendiliğinden eklenir.',
+            'If iCloud Backup is on, your Eureka data is included in your device backup automatically.')
+        : tx('Android yedeklemesi açıksa Eureka verileriniz Google hesabınıza kendiliğinden '
+            'yedeklenir ve uygulamayı yeniden kurduğunuzda geri gelir.',
+            'If Android backup is on, your Eureka data is backed up to your Google account and comes back when you reinstall the app.');
 
     return CupertinoPageScaffold(
       navigationBar: CupertinoNavigationBar(
-        middle: const Text('Verilerimi Aktar'),
-        previousPageTitle: 'Profil',
+        middle: Text(tx('Verilerimi Aktar', 'Transfer My Data')),
+        previousPageTitle: tx('Hesap', 'Account'),
         trailing: _busy ? const CupertinoActivityIndicator() : null,
       ),
       child: SafeArea(
@@ -119,43 +125,41 @@ class _TransferViewState extends State<TransferView> {
           padding: const EdgeInsets.only(top: 12, bottom: 40),
           children: [
             IosGlassSection(
-              header: 'Dışa Aktar',
-              footer: 'Yedekte profiliniz, favorileriniz, ayarlarınız, kayıtlı '
+              header: tx('Dışa Aktar', 'Export'),
+              footer: tx('Yedekte profiliniz, favorileriniz, ayarlarınız, kayıtlı '
                   'haberleriniz ve RSS akışlarınız bulunur. Gemini anahtarınız '
                   'güvenlik için eklenmez.',
+                  'The backup contains your profile, favourites, settings, saved news and RSS feeds. Your Gemini key is left out for security.'),
               children: [
                 IosGlassTile(
-                  icon: CupertinoIcons.floppy_disk,
-                  iconColor: CupertinoColors.systemBlue,
-                  title: 'Yedeği Kaydet',
+                  title: tx('Yedeği Kaydet', 'Save Backup'),
                   subtitle: Platform.isIOS
-                      ? 'Dosyalar, iCloud Drive veya Google Drive'
-                      : 'Telefon belleği veya Google Drive',
+                      ? tx('Dosyalar, iCloud Drive veya Google Drive',
+                          'Files, iCloud Drive or Google Drive')
+                      : tx('Telefon belleği veya Google Drive', 'Phone storage or Google Drive'),
                   onTap: () => _run(_save),
                 ),
                 IosGlassTile(
                   key: _shareKey,
-                  icon: CupertinoIcons.share,
-                  iconColor: CupertinoColors.systemGreen,
-                  title: 'Yedeği Paylaş',
-                  subtitle: 'Başka bir cihaza veya uygulamaya gönder',
+                  title: tx('Yedeği Paylaş', 'Share Backup'),
+                  subtitle: tx('Başka bir cihaza veya uygulamaya gönder',
+                      'Send to another device or app'),
                   onTap: () => _run(_share),
                 ),
               ],
             ),
             IosGlassSection(
-              header: 'İçe Aktar',
+              header: tx('İçe Aktar', 'Import'),
               children: [
                 IosGlassTile(
-                  icon: CupertinoIcons.arrow_counterclockwise,
-                  title: 'Yedekten Geri Yükle',
-                  subtitle: 'Kaydettiğiniz Eureka yedeğini seçin',
+                  title: tx('Yedekten Geri Yükle', 'Restore from Backup'),
+                  subtitle: tx('Kaydettiğiniz Eureka yedeğini seçin', 'Choose your saved Eureka backup'),
                   onTap: () => _run(_import),
                 ),
               ],
             ),
             IosGlassSection(
-              header: 'Otomatik Bulut Yedeği',
+              header: tx('Otomatik Bulut Yedeği', 'Automatic Cloud Backup'),
               children: [
                 Padding(
                   padding: const EdgeInsets.all(16),

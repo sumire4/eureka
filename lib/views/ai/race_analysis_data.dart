@@ -12,6 +12,7 @@ import 'dart:ui' show Color;
 import 'package:http/http.dart' as http;
 
 import '../../services/gemini_service.dart';
+import '../../core/lang.dart';
 
 typedef Json = Map<String, dynamic>;
 
@@ -61,20 +62,20 @@ String flagEmoji(String code) {
 String sessionNameTr(String n) {
   switch (n) {
     case 'Practice 1':
-      return 'Antrenman 1';
+      return tx('Antrenman 1', 'Practice 1');
     case 'Practice 2':
-      return 'Antrenman 2';
+      return tx('Antrenman 2', 'Practice 2');
     case 'Practice 3':
-      return 'Antrenman 3';
+      return tx('Antrenman 3', 'Practice 3');
     case 'Qualifying':
-      return 'Sıralama Turları';
+      return tx('Sıralama Turları', 'Qualifying');
     case 'Sprint Qualifying':
     case 'Sprint Shootout':
-      return 'Sprint Sıralama';
+      return tx('Sprint Sıralama', 'Sprint Qualifying');
     case 'Sprint':
-      return 'Sprint Yarışı';
+      return tx('Sprint Yarışı', 'Sprint');
     case 'Race':
-      return 'Yarış';
+      return tx('Yarış', 'Race');
     default:
       return n;
   }
@@ -168,7 +169,7 @@ class DriverInfo {
   factory DriverInfo.unknown(int n) => DriverInfo(
     number: n,
     acronym: '#$n',
-    name: 'Pilot #$n',
+    name: tx('Pilot #$n', 'Driver #$n'),
     team: '',
     headshot: '',
     color: const Color(0xFF8E8E93),
@@ -182,7 +183,7 @@ class DriverInfo {
     return DriverInfo(
       number: n,
       acronym: _str(j['name_acronym']).isEmpty ? '#$n' : _str(j['name_acronym']),
-      name: full.isEmpty ? 'Pilot #$n' : full,
+      name: full.isEmpty ? tx('Pilot #$n', 'Driver #$n') : full,
       team: _str(j['team_name']),
       headshot: _str(j['headshot_url']),
       color: _hex(j['team_colour']),
@@ -441,7 +442,7 @@ class OpenF1 {
         }
         throw Exception('OpenF1 ${res.statusCode}');
       }
-      throw Exception('OpenF1 istek limiti aşıldı');
+      throw Exception(tx('OpenF1 istek limiti aşıldı', 'OpenF1 rate limit exceeded'));
     });
   }
 }
@@ -452,7 +453,7 @@ class GeminiCommentary {
   static Future<Commentary?> generate(Json context) async {
     final m = await GeminiService.generateJson('''
 Sen Formula 1 teknik analiz uzmanısın. Aşağıda OpenF1'den alınmış GERÇEK veriler ve istatistiksel bir tahmin modelinin çıktısı var.
-Sadece bu verilere dayanarak, Türkçe ve kısa yorum yaz. Verilmeyen sayı, pilot, takım veya olay UYDURMA.
+Sadece bu verilere dayanarak, ${tx('Türkçe', 'İngilizce')} ve kısa yorum yaz. Verilmeyen sayı, pilot, takım veya olay UYDURMA.
 Her alan en fazla 2 cümle olsun.
 
 Veri:

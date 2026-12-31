@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:video_player/video_player.dart';
+import '../../core/lang.dart';
 
 /// Ayarlar'daki build numarasına art arda dokununca açılan gizli ekran.
 /// [asset] videosunu oynatır; dosya boşsa sürprizin yakında geleceğini söyler.
@@ -84,7 +85,7 @@ class _EasterEggViewState extends State<EasterEggView> {
                   aspectRatio: video.value.aspectRatio,
                   child: VideoPlayer(video))
             else if (_missing)
-              const DefaultTextStyle(
+              DefaultTextStyle(
                 style: TextStyle(
                     color: CupertinoColors.white,
                     fontSize: 17,
@@ -94,7 +95,8 @@ class _EasterEggViewState extends State<EasterEggView> {
                   children: [
                     Text('🏁', style: TextStyle(fontSize: 64)),
                     SizedBox(height: 12),
-                    Text('Buldun! Sürpriz yakında burada.'),
+                    Text(tx('Buldun! Sürpriz yakında burada.',
+                        'You found it! The surprise is coming soon.')),
                   ],
                 ),
               )
@@ -105,8 +107,8 @@ class _EasterEggViewState extends State<EasterEggView> {
                 alignment: Alignment.topRight,
                 child: CupertinoButton(
                   onPressed: _close,
-                  child: const Icon(CupertinoIcons.xmark_circle_fill,
-                      semanticLabel: 'Kapat',
+                  child: Icon(CupertinoIcons.xmark_circle_fill,
+                      semanticLabel: tx('Kapat', 'Close'),
                       size: 32,
                       color: Color(0xB3FFFFFF)),
                 ),
@@ -152,7 +154,7 @@ class _BuildNumberLabelState extends State<BuildNumberLabel> {
         behavior: HitTestBehavior.opaque,
         onTap: _tap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 14),
+          padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 10),
           child: Text(
             'Eureka ${widget.version}\nBuild ${widget.build}',
             textAlign: TextAlign.center,

@@ -3,13 +3,14 @@ import 'package:flutter/material.dart';
 
 import '../core/theme/accent.dart';
 import 'glass_blur.dart';
+import '../core/lang.dart';
 
 Future<T?> showIosGlassDialog<T>({
   required BuildContext context,
   required String title,
   required String message,
-  String cancelText = 'Vazgeç',
-  String confirmText = 'Tamam',
+  String? cancelText,
+  String? confirmText,
   bool isDestructive = false,
   VoidCallback? onConfirm,
 }) {
@@ -82,7 +83,7 @@ Future<T?> showIosGlassDialog<T>({
                             padding: const EdgeInsets.symmetric(vertical: 12),
                             onPressed: () => Navigator.of(ctx).pop(false),
                             child: Text(
-                              cancelText,
+                              cancelText ?? tx('Vazgeç', 'Cancel'),
                               style: TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w500,
@@ -104,7 +105,7 @@ Future<T?> showIosGlassDialog<T>({
                               onConfirm?.call();
                             },
                             child: Text(
-                              confirmText,
+                              confirmText ?? tx('Tamam', 'OK'),
                               style: TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w600,
