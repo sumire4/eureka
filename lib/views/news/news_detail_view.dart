@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
+import '../../core/edition.dart';
 import '../../core/haptics.dart';
 import '../../services/ad_filter.dart';
 import '../../services/article_reader.dart';
@@ -357,7 +358,7 @@ class _ArticleText extends StatefulWidget {
 
 class _ArticleTextState extends State<_ArticleText> {
   late List<ArticleBlock>? _blocks = ArticleReader.cached(widget.item.link);
-  late bool _loading = _blocks == null;
+  late bool _loading = !isPlayEdition && _blocks == null;
 
   @override
   void initState() {
@@ -419,7 +420,10 @@ class _ArticleTextState extends State<_ArticleText> {
             ],
           )
         else
-          Text(tx('Haberin tamamı alınamadı. Aşağıdan kaynağında okuyabilirsiniz.',
+          Text(isPlayEdition
+              ? tx('Haberin tamamını aşağıdan kaynağında okuyabilirsiniz.',
+                  'Read the full story at the source below.')
+              : tx('Haberin tamamı alınamadı. Aşağıdan kaynağında okuyabilirsiniz.',
               'Could not load the full story. You can read it at the source below.'),
               style: note),
       ],
@@ -441,7 +445,10 @@ class _WebSheetState extends State<_WebSheet> {
   late final WebViewController _web;
   bool _loading = true;
 
-  void _filterAds() => _web.runJavaScript(AdFilter.script).catchError((_) {});
+  void _filterAds() {
+    if (isPlayEdition) return;
+    _web.runJavaScript(AdFilter.script).catchError((_) {});
+  }
 
   void _ready() {
     if (mounted && _loading) setState(() => _loading = false);

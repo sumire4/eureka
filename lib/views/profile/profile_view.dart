@@ -16,7 +16,6 @@ import '../../widgets/ios_glass_dialog.dart';
 import '../../widgets/liquid_glass_list.dart';
 import '../news/saved_news_view.dart';
 import 'about_views.dart';
-import 'easter_egg_view.dart';
 import 'edit_profile_view.dart';
 import 'favorite_items_view.dart';
 import 'settings_view.dart';
@@ -207,7 +206,19 @@ class _ProfileViewState extends State<ProfileView> {
                   children: [
                     const _ProjectInfo(),
                     if (_version case final v?)
-                      BuildNumberLabel(version: v.version, build: '${v.build}'),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 32, vertical: 10),
+                        child: Text(
+                          'Eureka ${v.version}\nBuild ${v.build}',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                              fontSize: 13,
+                              height: 1.45,
+                              color: CupertinoColors.secondaryLabel
+                                  .resolveFrom(context)),
+                        ),
+                      ),
                     SizedBox(
                         height: 12 + MediaQuery.paddingOf(context).bottom),
                   ],

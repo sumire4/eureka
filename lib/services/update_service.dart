@@ -1,19 +1,20 @@
 import 'dart:convert';
-import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
-import 'package:open_filex/open_filex.dart';
 import 'package:package_info_plus/package_info_plus.dart';
-import 'package:path_provider/path_provider.dart';
+import '../core/edition.dart';
 import '../core/lang.dart';
 
-/// GitHub Releases üzerinden güncelleme kontrolü.
+/// GitHub Releases üzerinden güncelleme kontrolü. Uygulama yalnızca yeni
+/// sürümü haber verir; dosya indirmez ve kurmaz.
 ///
-/// Yayın akışı: GitHub'da `v1.1.0` gibi bir tag ile Release oluştur,
-/// APK'yı release'e asset olarak ekle. Açıklama (body) sürüm notu olarak gösterilir.
+/// Yayın akışı: GitHub'da `v1.1.0` gibi bir tag ile Release oluştur.
+/// Açıklama (body) sürüm notu olarak gösterilir.
 class UpdateConfig {
   static const owner = 'sumire4';
   static const repo = 'eureka';
+
+  static const releasesPage = 'https://github.com/$owner/$repo/releases/latest';
 
   static Uri get latestReleaseApi =>
       Uri.parse('https://api.github.com/repos/$owner/$repo/releases/latest');
@@ -26,8 +27,6 @@ class ReleaseInfo {
   final String notes;
   final DateTime? publishedAt;
   final String htmlUrl;
-  final String? apkUrl;
-  final int? apkSize;
 
   ReleaseInfo({
     required this.version,
@@ -36,24 +35,11 @@ class ReleaseInfo {
     required this.notes,
     required this.publishedAt,
     required this.htmlUrl,
-    required this.apkUrl,
-    required this.apkSize,
   });
 
   factory ReleaseInfo.fromJson(Map<String, dynamic> j) {
     final tag = (j['tag_name'] as String? ?? '').replaceFirst(RegExp(r'^[vV]'), '');
     final parts = tag.split('+');
-
-    // Önce "release" adlı APK'yı, yoksa ilk APK'yı seç.
-    final assets = (j['assets'] as List? ?? []).cast<Map<String, dynamic>>();
-    final apks = assets.where((a) => (a['name'] as String).toLowerCase().endsWith('.apk')).toList();
-    Map<String, dynamic>? apk;
-    if (apks.isNotEmpty) {
-      apk = apks.firstWhere(
-            (a) => (a['name'] as String).toLowerCase().contains('release'),
-        orElse: () => apks.first,
-      );
-    }
 
     return ReleaseInfo(
       version: parts.first,
@@ -61,9 +47,7 @@ class ReleaseInfo {
       name: (j['name'] as String?)?.trim().isNotEmpty == true ? j['name'] : tag,
       notes: (j['body'] as String? ?? '').trim(),
       publishedAt: DateTime.tryParse(j['published_at'] as String? ?? ''),
-      htmlUrl: j['html_url'] as String? ?? '',
-      apkUrl: apk?['browser_download_url'] as String?,
-      apkSize: apk?['size'] as int?,
+      htmlUrl: j['html_url'] as String? ?? UpdateConfig.releasesPage,
     );
   }
 }
@@ -128,48 +112,6 @@ class UpdateService {
     return 0;
   }
 
-  /// APK'yı indirir, ilerlemeyi 0..1 aralığında bildirir. Dosya yolunu döner.
-  static Future<String> downloadApk(
-      ReleaseInfo release, {
-        required void Function(double progress) onProgress,
-      }) async {
-    final url = release.apkUrl;
-    if (url == null) throw UpdateException(tx('Bu sürümde APK dosyası yok.', 'This release has no APK file.'));
-
-    final dir = await getTemporaryDirectory();
-    final file = File('${dir.path}/f1-update-${release.version}.apk');
-    if (await file.exists()) await file.delete();
-
-    final client = http.Client();
-    try {
-      final resp = await client.send(http.Request('GET', Uri.parse(url)));
-      if (resp.statusCode != 200) {
-        throw UpdateException(tx('İndirme başarısız (${resp.statusCode}).',
-            'Download failed (${resp.statusCode}).'));
-      }
-      final total = resp.contentLength ?? release.apkSize ?? 0;
-      var received = 0;
-      final sink = file.openWrite();
-      await for (final chunk in resp.stream) {
-        sink.add(chunk);
-        received += chunk.length;
-        if (total > 0) onProgress(received / total);
-      }
-      await sink.close();
-      return file.path;
-    } finally {
-      client.close();
-    }
-  }
-
-  /// Android paket yükleyicisini açar. Kullanıcı onayı sistem tarafından istenir.
-  static Future<void> installApk(String path) async {
-    final r = await OpenFilex.open(path, type: 'application/vnd.android.package-archive');
-    if (r.type != ResultType.done) {
-      throw UpdateException(tx('Yükleyici açılamadı: ${r.message}',
-          'Could not open the installer: ${r.message}'));
-    }
-  }
 }
 
 class UpdateException implements Exception {
@@ -198,7 +140,8 @@ class UpdateStatus extends ChangeNotifier {
   bool get hasUpdate => result?.hasUpdate ?? false;
 
   Future<void> refresh({bool force = false}) async {
-    if (checking) return;
+    // Play sürümünü yalnızca Play Store günceller.
+    if (isPlayEdition || checking) return;
     final last = lastChecked;
     if (!force && last != null && DateTime.now().difference(last) < _minInterval) {
       return;

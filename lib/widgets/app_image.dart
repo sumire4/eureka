@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/cupertino.dart';
 
+import '../core/edition.dart';
+
 /// Ağ görseli: diske önbelleklenir ve ekranda göründüğü boyutta çözülür.
 /// Tam boy görselleri belleğe açmadığı için listeler takılmadan kayar.
 class AppImage extends StatelessWidget {
@@ -25,6 +27,12 @@ class AppImage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Resmî F1 logoları, araç ve pilot görselleri Play sürümünde gösterilmez.
+    if (isPlayEdition && url.contains('formula1.com')) {
+      return errorBuilder?.call(context, 'F1 görseli', null) ??
+          SizedBox(width: width, height: height);
+    }
+
     final screen = MediaQuery.sizeOf(context).width;
     final w = width == null || width!.isInfinite ? null : width;
     // Yalnızca yükseklik biliniyorsa 16:9 varsay; ekrandan geniş çözme.

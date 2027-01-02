@@ -1,0 +1,91 @@
+AntiFeatures:
+  NonFreeAssets:
+    en-US: Bundled historical results (assets/data/history.json) come from Jolpica and
+      are licensed CC BY-NC-SA 4.0.
+  NonFreeNet:
+    en-US: Race data, images and live session status come from third-party services.
+      Optional AI summaries use the Google Gemini API with the user's own key.
+Categories:
+  - News
+  - Sports & Health
+License: GPL-3.0-or-later
+AuthorName: sumire4
+SourceCode: https://github.com/sumire4/eureka
+IssueTracker: https://github.com/sumire4/eureka/issues
+Changelog: https://github.com/sumire4/eureka/releases
+
+AutoName: Eureka
+
+RepoType: git
+Repo: https://github.com/sumire4/eureka.git
+
+Builds:
+  - versionName: 2.3.0
+    versionCode: 1007
+    commit: COMMIT_HASH
+    output: build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk
+    srclibs:
+      - flutter@3.50.3
+    rm:
+      - ios
+      - windows
+    prebuild:
+      - export PUB_CACHE=$(pwd)/.pub-cache
+      - $$flutter$$/bin/flutter config --no-analytics
+      - $$flutter$$/bin/flutter pub get --enforce-lockfile
+    scandelete:
+      - .pub-cache
+    build:
+      - export PUB_CACHE=$(pwd)/.pub-cache
+      - $$flutter$$/bin/flutter build apk --release --split-per-abi --target-platform=android-arm
+        --dart-define=STORE=fdroid
+
+  - versionName: 2.3.0
+    versionCode: 2007
+    commit: COMMIT_HASH
+    output: build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+    srclibs:
+      - flutter@3.50.3
+    rm:
+      - ios
+      - windows
+    prebuild:
+      - export PUB_CACHE=$(pwd)/.pub-cache
+      - $$flutter$$/bin/flutter config --no-analytics
+      - $$flutter$$/bin/flutter pub get --enforce-lockfile
+    scandelete:
+      - .pub-cache
+    build:
+      - export PUB_CACHE=$(pwd)/.pub-cache
+      - $$flutter$$/bin/flutter build apk --release --split-per-abi --target-platform=android-arm64
+        --dart-define=STORE=fdroid
+
+  - versionName: 2.3.0
+    versionCode: 4007
+    commit: COMMIT_HASH
+    output: build/app/outputs/flutter-apk/app-x86_64-release.apk
+    srclibs:
+      - flutter@3.50.3
+    rm:
+      - ios
+      - windows
+    prebuild:
+      - export PUB_CACHE=$(pwd)/.pub-cache
+      - $$flutter$$/bin/flutter config --no-analytics
+      - $$flutter$$/bin/flutter pub get --enforce-lockfile
+    scandelete:
+      - .pub-cache
+    build:
+      - export PUB_CACHE=$(pwd)/.pub-cache
+      - $$flutter$$/bin/flutter build apk --release --split-per-abi --target-platform=android-x64
+        --dart-define=STORE=fdroid
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags
+VercodeOperation:
+  - '%c + 1000'
+  - '%c + 2000'
+  - '%c + 4000'
+UpdateCheckData: pubspec.yaml|version:\s.+\+(\d+)|.|version:\s(.+)\+
+CurrentVersion: 2.3.0
+CurrentVersionCode: 4007

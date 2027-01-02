@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import '../data/f1_circuits.dart';
 import '../data/tr_cities.dart';
 import '../core/lang.dart';
+import 'live_timing.dart';
 
 class WeatherData {
   final double temperature;
@@ -78,7 +79,9 @@ class DashboardService {
             .get(Uri.parse('https://api.openf1.org/v1/meetings?year=$year'))
             .timeout(const Duration(seconds: 8));
         if (res.statusCode != 200) continue;
-        final race = pickNextRace(json.decode(utf8.decode(res.bodyBytes)), now);
+        final meetings = json.decode(utf8.decode(res.bodyBytes)) as List;
+        if (year == now.year) LiveTiming.instance.watch(weekendsOf(meetings));
+        final race = pickNextRace(meetings, now);
         if (race != null) return race;
       } catch (e) {
         debugPrint('fetchNextRace hatası: $e');
@@ -86,6 +89,19 @@ class DashboardService {
     }
     return null;
   }
+
+  /// İptal edilmeyen hafta sonlarının başı ve sonu.
+  @visibleForTesting
+  static List<(DateTime, DateTime)> weekendsOf(List meetings) => [
+        for (final m in meetings.whereType<Map>())
+          if (m['is_cancelled'] != true)
+            if ((
+              DateTime.tryParse('${m['date_start']}'),
+              DateTime.tryParse('${m['date_end']}')
+            )
+                case (final start?, final end?))
+              (start, end),
+      ];
 
   /// Testleri ve iptal edilen yarışları atlar.
   @visibleForTesting
@@ -145,7 +161,8 @@ class DashboardService {
         ),
       );
     } catch (_) {
-      return null;
+      // Anlık konum gelmezse (kapalı alan gibi) telefonun bildiği son konum.
+      return Geolocator.getLastKnownPosition().catchError((_) => null);
     }
   }
 

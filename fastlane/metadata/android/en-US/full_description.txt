@@ -1,0 +1,17 @@
+Eureka brings Formula 1 news, standings and race data together in one place, without accounts, ads or trackers.
+
+<ul>
+<li>News from the source you choose, or any RSS feed you add</li>
+<li>Local papers from 42 Turkish cities in one mixed list</li>
+<li>Driver and team standings, season statistics and profiles, past and present</li>
+<li>Race analysis with lap times, tyres and pit stops, and a statistical prediction</li>
+<li>Live lap, order and flags on the home screen during race weekends</li>
+<li>Race reminders scheduled on your phone</li>
+<li>Turkish and English interface, backup to a file</li>
+</ul>
+
+AI summaries are off by default and only work with your own Gemini API key.
+
+Race data comes from third-party services such as OpenF1 and Jolpica, so most features need an internet connection. Live session data comes from an unofficial source and may stop working.
+
+Eureka is an independent project and is not affiliated with Formula 1, the FIA or any team.

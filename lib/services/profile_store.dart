@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../core/edition.dart';
 import '../core/lang.dart';
 
 import '../core/theme/accent.dart';
@@ -89,7 +90,7 @@ class ProfileStore extends ChangeNotifier {
   bool fahrenheit = false;
 
   /// Profil açıldığında güncellemeleri arka planda denetle.
-  bool autoUpdateCheck = true;
+  bool autoUpdateCheck = !isFdroidEdition;
 
   bool _loaded = false;
 

@@ -25,6 +25,8 @@ class DataSourcesView extends StatelessWidget {
   static List<(String, String, String)> get _sources => [
     ('OpenF1', tx('Seanslar, telemetri, lastik ve pit verileri',
         'Sessions, telemetry, tyre and pit data'), 'https://openf1.org'),
+    (tx('F1 canlı zamanlama', 'F1 live timing'), tx('Seans sürerken tur ve sıralama',
+        'Lap and order during a session'), 'https://github.com/JustAman62/undercut-f1'),
     ('Jolpica F1', tx('Puan durumu ve yarış sonuçları', 'Standings and race results'), 'https://github.com/jolpica/jolpica-f1'),
     ('Wikimedia Commons', tx('Eski pilotların fotoğrafları', 'Photos of former drivers'), 'https://commons.wikimedia.org'),
     ('Open-Meteo', tx('Hava durumu (CC BY 4.0)', 'Weather (CC BY 4.0)'), 'https://open-meteo.com'),

@@ -1,11 +1,31 @@
+import java.util.Base64
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// `flutter build appbundle --dart-define=STORE=play` Play sürümünü derler.
+// Bkz. lib/core/edition.dart
+val isPlay = (project.findProperty("dart-defines") as String?).orEmpty()
+    .split(",")
+    .filter { it.isNotEmpty() }
+    .any { String(Base64.getDecoder().decode(it)) == "STORE=play" }
+
+// Sürüm anahtarı: android/key.properties (storeFile, storePassword) ya da
+// KEYSTORE_PATH ve KEYSTORE_PASSWORD. Yoksa APK debug anahtarıyla imzalanır.
+val keyProperties = Properties().apply {
+    val file = rootProject.file("key.properties")
+    if (file.exists()) file.reader().use { load(it) }
+}
+val keystorePath: String? = System.getenv("KEYSTORE_PATH") ?: keyProperties.getProperty("storeFile")
+val keystorePassword: String? = System.getenv("KEYSTORE_PASSWORD") ?: keyProperties.getProperty("storePassword")
+check(!isPlay || keystorePath != null) { "Play sürümü için sürüm anahtarı gerekli." }
+
 android {
-    namespace = "com.example.eureka"
+    namespace = "io.github.sumire4.eureka"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -17,12 +37,9 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.example.eureka"
-        // You can update the following values to match your application needs.
-        // For more information, see: https://flutter.dev/to/review-gradle-config.
+        applicationId = "io.github.sumire4.eureka"
         minSdk = flutter.minSdkVersion
-        targetSdk = flutter.targetSdkVersion
+        targetSdk = maxOf(36, flutter.targetSdkVersion)
         // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
         // is added automatically by Flutter. (https://developer.android.com/studio/build/configure-apk-splits#configure-APK-versions)
         // You can force using the value of versionCode by specifying the `-P force-version-code-ignoring-abi=true`
@@ -31,11 +48,31 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (keystorePath != null) {
+            create("release") {
+                storeFile = file(keystorePath)
+                storePassword = keystorePassword
+                keyAlias = keyProperties.getProperty("keyAlias") ?: "upload"
+                keyPassword = keyProperties.getProperty("keyPassword") ?: keystorePassword
+            }
+        }
+    }
+    val releaseSigning = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+
+    // Google'a şifreli bağımlılık listesi eklenmesin (F-Droid kabul etmez).
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
+    }
+
+    if (isPlay) {
+        sourceSets.getByName("release").manifest.srcFile("src/play/AndroidManifest.xml")
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = releaseSigning
         }
     }
 }

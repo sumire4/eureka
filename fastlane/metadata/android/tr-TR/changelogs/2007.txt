@@ -1,0 +1,5 @@
+- Seans sürerken ana karttaki canlı tur, sıralama ve bayraklar
+- GPL-3.0 lisanslı özgür yazılım
+- Güncelleyici yalnızca haber verir ve bağlantı açar
+- Konum, Google Play Hizmetleri olmadan çalışır
+- Yeni uygulama kimliği

@@ -3,7 +3,6 @@ import 'package:eureka/services/ad_filter.dart';
 import 'package:eureka/services/article_reader.dart';
 import 'package:eureka/services/profile_store.dart';
 import 'package:eureka/views/profile/profile_view.dart';
-import 'package:eureka/widgets/f1_logo.dart';
 import 'package:eureka/widgets/floating_sheet.dart';
 import 'package:eureka/widgets/hold_button.dart';
 import 'package:flutter/cupertino.dart';
@@ -40,7 +39,7 @@ void main() {
       await t.pumpWidget(CupertinoApp(
         theme: AppIosTheme.themeFor(AppThemeMode.light),
         home: const CupertinoPageScaffold(
-          child: Center(child: Row(children: [ProfileButton(), F1Logo()])),
+          child: Center(child: ProfileButton()),
         ),
       ));
       await t.tap(find.byType(ProfileButton));

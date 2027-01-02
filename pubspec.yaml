@@ -2,7 +2,7 @@ name: eureka
 description: "Formula 1 haber, puan durumu ve yarış analiz uygulaması."
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 
-version: 2.2.0+6
+version: 2.3.0+7
 
 environment:
   sdk: ^3.13.5
@@ -28,13 +28,11 @@ dependencies:
   package_info_plus:
   webview_flutter: ^4.14.1
   path_provider: ^2.1.0
-  open_filex: ^4.5.0
 
   # Yedek dosyası, API anahtarı deposu ve görsel önbelleği
   file_picker: ^13.6.3
   flutter_secure_storage: ^11.2.0
   cached_network_image: ^4.1.2
-  video_player: ^2.14.1
   flutter_cache_manager: ^3.6.0
   flutter_local_notifications: ^22.0.0
   timezone: ^0.11.2
@@ -44,13 +42,16 @@ dev_dependencies:
 
   flutter_lints: ^6.0.0
 
+# Google Play Services içermeyen kopya; ayrıntı klasördeki README'de.
+dependency_overrides:
+  geolocator_android:
+    path: third_party/geolocator_android
+
 flutter:
 
   uses-material-design: true
 
   assets:
-    # Gizli video; ayrıntı klasördeki README.txt'de.
-    - assets/easter_egg/video.mp4
     # Kariyer ve pist geçmişi: node tool/build_history.mjs
     - assets/data/history.json
     - logo/eureka.png

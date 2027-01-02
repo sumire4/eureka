@@ -367,7 +367,7 @@ class _StandingsViewState extends State<StandingsView> {
         style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
       ),
       subtitle: Text(
-        tx('${c.wins} Galibiyet', '${c.wins} ${c.wins == 1 ? 'Win' : 'Wins'}'),
+        tx('${c.wins} Galibiyet', '${c.wins} ${c.wins == '1' ? 'Win' : 'Wins'}'),
         style: const TextStyle(fontSize: 13),
       ),
       trailing: Row(

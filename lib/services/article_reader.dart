@@ -3,6 +3,8 @@ import 'dart:convert';
 
 import 'package:webview_flutter/webview_flutter.dart';
 
+import '../core/edition.dart';
+
 /// Haberin bir paragrafı ya da ara başlığı.
 typedef ArticleBlock = ({bool heading, String text});
 
@@ -17,6 +19,7 @@ abstract final class ArticleReader {
   static List<ArticleBlock>? cached(String url) => _cache[url];
 
   static Future<List<ArticleBlock>?> load(String url) async {
+    if (isPlayEdition) return null;
     final hit = _cache[url];
     if (hit != null) return hit;
     if (WebViewPlatform.instance == null) return null;

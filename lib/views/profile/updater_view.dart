@@ -1,12 +1,10 @@
-import 'dart:io' show Platform;
-
 import 'package:flutter/cupertino.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../services/update_service.dart';
 import '../../core/lang.dart';
 
-enum _Phase { checking, upToDate, available, downloading, readyToInstall, noRelease, error }
+enum _Phase { checking, upToDate, available, noRelease, error }
 
 ///"Yazılım Güncelleme" ekranı
 class UpdaterView extends StatefulWidget {
@@ -21,10 +19,6 @@ class _UpdaterViewState extends State<UpdaterView> {
   InstalledVersion? _installed;
   UpdateCheckResult? _result;
   String? _error;
-  double _progress = 0;
-  String? _apkPath;
-
-  bool get _isAndroid => Platform.isAndroid;
 
   @override
   void initState() {
@@ -63,53 +57,9 @@ class _UpdaterViewState extends State<UpdaterView> {
     }
   }
 
-  Future<void> _downloadAndInstall() async {
-    final release = _result!.latest;
-
-    // iOS uygulama içinden kurulum yapamaz → release sayfasını aç.
-    if (!_isAndroid || release.apkUrl == null) {
-      await launchUrl(Uri.parse(release.htmlUrl),
-          mode: LaunchMode.externalApplication);
-      return;
-    }
-
-    setState(() {
-      _phase = _Phase.downloading;
-      _progress = 0;
-    });
-    try {
-      final path = await UpdateService.downloadApk(
-        release,
-        onProgress: (p) {
-          if (mounted) setState(() => _progress = p);
-        },
-      );
-      if (!mounted) return;
-      setState(() {
-        _apkPath = path;
-        _phase = _Phase.readyToInstall;
-      });
-      await _install();
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _error = e is UpdateException ? e.message : tx('İndirme başarısız oldu.', 'Download failed.');
-        _phase = _Phase.error;
-      });
-    }
-  }
-
-  Future<void> _install() async {
-    try {
-      await UpdateService.installApk(_apkPath!);
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _error = e.toString();
-        _phase = _Phase.error;
-      });
-    }
-  }
+  /// İndirme ve kurulum kullanıcıya bırakılır; sürümün sayfası açılır.
+  Future<void> _openRelease() => launchUrl(Uri.parse(_result!.latest.htmlUrl),
+      mode: LaunchMode.externalApplication);
 
   // ---------------------------------------------------------------- UI
 
@@ -152,8 +102,6 @@ class _UpdaterViewState extends State<UpdaterView> {
           _checkButton(),
         ];
       case _Phase.available:
-      case _Phase.downloading:
-      case _Phase.readyToInstall:
         return _release(context);
     }
   }
@@ -199,17 +147,11 @@ class _UpdaterViewState extends State<UpdaterView> {
   List<Widget> _release(BuildContext context) {
     final r = _result!.latest;
 
-    final String action;
-    if (_phase == _Phase.readyToInstall) {
-      action = tx('Şimdi Yükle', 'Install Now');
-    } else if (_isAndroid && r.apkUrl != null) {
-      action = tx('İndir ve Yükle', 'Download and Install');
-    } else {
-      action = tx('GitHub\'da Görüntüle', 'View on GitHub');
-    }
-
     return [
       ..._header(context, tx('Yeni sürüm mevcut', 'New version available'), newVersion: r.version),
+      _card([
+        _button(tx('GitHub\'da Görüntüle', 'View on GitHub'), _openRelease),
+      ]),
       if (r.notes.isNotEmpty)
         _card([
           Padding(
@@ -217,19 +159,6 @@ class _UpdaterViewState extends State<UpdaterView> {
             child: Text(_cleanNotes(r.notes), style: _style(context, 15)),
           ),
         ]),
-      _card([
-        if (_phase == _Phase.downloading)
-          Padding(
-            padding: const EdgeInsets.all(14),
-            child: Text(tx('İndiriliyor… %${(_progress * 100).round()}',
-                'Downloading… ${(_progress * 100).round()}%'),
-                textAlign: TextAlign.center,
-                style: _style(context, 17, secondary: true)),
-          )
-        else
-          _button(action,
-              _phase == _Phase.readyToInstall ? _install : _downloadAndInstall),
-      ]),
     ];
   }
 

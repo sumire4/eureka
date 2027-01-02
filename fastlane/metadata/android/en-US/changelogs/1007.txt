@@ -1,0 +1,5 @@
+- Live lap, order and flags on the home card during sessions
+- Now free software under GPL-3.0
+- The updater only tells you about new versions and links to them
+- Location works without Google Play Services
+- New application ID

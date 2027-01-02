@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart';
 
+import '../../core/edition.dart';
 import '../../core/haptics.dart';
 import '../../core/theme/accent.dart';
 import '../../services/ai_settings.dart';
@@ -135,7 +136,7 @@ class _SettingsViewState extends State<SettingsView> {
                     trailing: ValueTrailing(_feeds.home.title),
                     onTap: () => _push(const FeedsView()),
                   ),
-                  IosGlassTile(
+                  if (!isPlayEdition) IosGlassTile(
                     title: tx('Yazılım Güncelleme', 'Software Update'),
                     trailing: const CupertinoListTileChevron(),
                     onTap: () => Navigator.of(context).push(

@@ -1,7 +1,6 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
-
 import '../../services/profile_store.dart';
 import '../../core/haptics.dart';
 import '../../core/theme/accent.dart';
@@ -11,10 +10,12 @@ import '../../services/ai_settings.dart';
 import '../../services/dashboard_service.dart';
 import '../../services/feed_store.dart';
 import '../../services/gemini_service.dart';
+import '../../services/live_timing.dart';
 import '../../services/rss_service.dart';
 import '../../services/saved_news_store.dart';
 import '../../widgets/app_image.dart';
-import '../../widgets/f1_logo.dart';
+import '../../widgets/live_badge.dart';
+import '../ai/race_analysis_data.dart' show sessionNameTr;
 import '../profile/profile_view.dart' show ProfileButton;
 import 'custom_feed_view.dart';
 import 'news_detail_view.dart';
@@ -161,7 +162,7 @@ class _NewsViewState extends State<NewsView> {
       child: ListenableBuilder(
         // Gemini açılıp kapanınca ve yer imi değişince satırlar tazelenir.
         listenable: Listenable.merge(
-            [_saved, AiSettings.instance, ProfileStore.instance]),
+            [_saved, AiSettings.instance, ProfileStore.instance, LiveTiming.instance]),
         builder: (context, _) => CustomScrollView(
           physics: const BouncingScrollPhysics(
               parent: AlwaysScrollableScrollPhysics()),
@@ -243,6 +244,7 @@ class _NewsViewState extends State<NewsView> {
   Widget _buildHeader(BuildContext context) {
     final secondary = CupertinoColors.secondaryLabel.resolveFrom(context);
     final race = _nextRace;
+    final live = LiveTiming.instance.session;
     final weather = _weather;
 
     return Padding(
@@ -314,9 +316,7 @@ class _NewsViewState extends State<NewsView> {
                           builder: (_) => RaceDetailView(race: race),
                         ),
                       ),
-              children: [
-                const F1Logo(width: 46),
-                const SizedBox(height: 9),
+              children: live != null ? _liveRace(live, secondary) : [
                 FittedBox(
                   child: Text(
                     race?.countdownText ?? (_raceLoaded ? tx('Takvim yok', 'No calendar') : '…'),
@@ -345,6 +345,41 @@ class _NewsViewState extends State<NewsView> {
         ),
       ),
     );
+  }
+
+  /// Seans sürerken geri sayımın yerine: canlı simgesi, tur ve ilk üç.
+  List<Widget> _liveRace(LiveSession live, Color secondary) {
+    final top = live.top();
+    return [
+      LiveBadge(flag: live.flag),
+      const SizedBox(height: 7),
+      FittedBox(
+        child: Text(
+          switch (live.laps) {
+            (final lap, final total) => tx('Tur $lap/$total', 'Lap $lap/$total'),
+            null => sessionNameTr(live.name),
+          },
+          style: const TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.5,
+          ),
+        ),
+      ),
+      if (top.isNotEmpty) ...[
+        const SizedBox(height: 3),
+        FittedBox(
+          child: Text(
+            top.join(' · '),
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: secondary,
+            ),
+          ),
+        ),
+      ],
+    ];
   }
 
   // ---------------------------------------------------------------- haberler

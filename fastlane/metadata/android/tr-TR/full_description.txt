@@ -1,0 +1,17 @@
+Eureka, Formula 1 haberlerini, puan durumunu ve yarış verilerini tek yerde toplar. Hesap, reklam ve izleyici yoktur.
+
+<ul>
+<li>Seçtiğiniz kaynaktan veya eklediğiniz RSS akışından haberler</li>
+<li>42 şehrin yerel gazeteleri tek listede</li>
+<li>Pilot ve takım puan durumu, sezon istatistikleri, eski ve yeni profiller</li>
+<li>Tur süreleri, lastik ve pit stoplarla yarış analizi, istatistiksel tahmin</li>
+<li>Yarış hafta sonlarında ana ekranda canlı tur, sıralama ve bayraklar</li>
+<li>Telefonda kurulan yarış hatırlatmaları</li>
+<li>Türkçe ve İngilizce arayüz, dosyaya yedekleme</li>
+</ul>
+
+Yapay zekâ özetleri kapalı gelir ve yalnızca kendi Gemini anahtarınızla çalışır.
+
+Yarış verileri OpenF1 ve Jolpica gibi dış servislerden alınır; çoğu özellik internet ister. Canlı seans verisi resmî olmayan bir kaynaktan gelir ve kapanabilir.
+
+Eureka bağımsız bir projedir; Formula 1, FIA veya takımlarla bağlantısı yoktur.

@@ -4,7 +4,6 @@ import 'package:eureka/data/team_profiles.dart';
 import 'package:eureka/services/profile_store.dart';
 import 'package:eureka/services/season_stats.dart';
 import 'package:eureka/views/profile/about_views.dart';
-import 'package:eureka/views/profile/easter_egg_view.dart';
 import 'package:eureka/views/profile/settings_view.dart';
 import 'package:eureka/views/standings/season_widgets.dart';
 import 'package:flutter/cupertino.dart';
@@ -200,22 +199,6 @@ void main() {
         expect(find.textContaining('en hızlı tur'), findsOneWidget);
       });
     }
-
-    testWidgets('build yazısına 7 dokunuş gizli ekranı açar', (t) async {
-      phone(t);
-      await t.pumpWidget(app(const CupertinoPageScaffold(
-          child: BuildNumberLabel(version: '1.1.1', build: '2'))));
-      final label = find.textContaining('Build 2');
-      for (var i = 0; i < 6; i++) {
-        await t.tap(label);
-      }
-      await t.pump(const Duration(milliseconds: 500));
-      expect(find.byType(EasterEggView), findsNothing);
-      await t.tap(label);
-      await t.pump();
-      await t.pump(const Duration(milliseconds: 500));
-      expect(find.byType(EasterEggView), findsOneWidget);
-    });
 
     testWidgets('ayarlar uçtan uca kayar; vurgu rengi kaydedilir', (t) async {
       phone(t);

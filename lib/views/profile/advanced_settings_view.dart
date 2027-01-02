@@ -5,6 +5,7 @@ import 'package:share_plus/share_plus.dart';
 import '../../core/lang.dart';
 import '../../services/app_cache.dart';
 import '../../services/profile_store.dart';
+import '../../core/edition.dart';
 import '../../services/update_service.dart';
 import '../../widgets/ios27_switch.dart';
 import '../../widgets/ios_glass_dialog.dart';
@@ -73,10 +74,12 @@ class _AdvancedSettingsViewState extends State<AdvancedSettingsView> {
         '$_github/issues/new?body=${Uri.encodeComponent('\n\n---\n$info')}');
   }
 
+  static const _shareUrl = isPlayEdition ? playStoreUrl : _github;
+
   void _share() => SharePlus.instance.share(ShareParams(
       text: tx('Eureka: Türkçe Formula 1 haberleri, puan durumu ve yarış '
-          'analizleri\n$_github',
-          'Eureka: Formula 1 news, standings and race analysis\n$_github')));
+          'analizleri\n$_shareUrl',
+          'Eureka: Formula 1 news, standings and race analysis\n$_shareUrl')));
 
   void _pickStartTab() => showCupertinoModalPopup<void>(
         context: context,
@@ -155,7 +158,7 @@ class _AdvancedSettingsViewState extends State<AdvancedSettingsView> {
                       onChanged: _store.setHaptics,
                     ),
                   ),
-                  IosGlassTile(
+                  if (!isPlayEdition) IosGlassTile(
                     title: tx('Güncellemeleri Otomatik Denetle', 'Check for Updates Automatically'),
                     subtitle: tx('Uygulama açılırken yeni sürümü ara',
                         'Look for a new version when the app opens'),
@@ -201,7 +204,7 @@ class _AdvancedSettingsViewState extends State<AdvancedSettingsView> {
                     title: tx('Hata Bildir veya Öner', 'Report a Bug or Suggest'),
                     onTap: _reportIssue,
                   ),
-                  IosGlassTile(
+                  if (!isPlayEdition) IosGlassTile(
                     title: tx('Sürüm Notları', 'Release Notes'),
                     onTap: () => openLink('$_github/releases'),
                   ),

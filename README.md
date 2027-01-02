@@ -31,11 +31,22 @@ Eureka has no accounts, ads or analytics, and the developer receives none of you
 | Service | Purpose | What is sent |
 | :--- | :--- | :--- |
 | [OpenF1](https://openf1.org), [Jolpica](https://github.com/jolpica/jolpica-f1) | Race data and standings | Nothing personal |
+| Formula 1 live timing (unofficial use) | Live lap and order, only during race weekends | Nothing personal |
 | [Open-Meteo](https://open-meteo.com) | Weather | Approximate location |
 | News sites | Feeds and articles | Articles open in a built-in browser, so the site may set cookies |
 | Image hosts (including Wikimedia) | Photos, flags and circuit maps | Nothing personal |
-| GitHub | Update checks (can be turned off) | Nothing personal |
+| GitHub | Checks for a new version and links to it (can be turned off) | Nothing personal |
 | Google Gemini | AI summaries, only if you turn them on | Article text and race data, with your own key |
+
+## License
+
+Copyright (C) 2026-2027 sumire4
+
+Eureka is free software, released under the [GNU General Public License v3.0 or later](LICENSE). It comes with no warranty.
+
+The license covers the source code of this app. News, photos, team logos, circuit maps and race data shown in the app belong to their owners. The live timing client is based on protocol details from [undercut-f1](https://github.com/JustAman62/undercut-f1) (GPL-3.0).
+
+Third-party parts in this repository: `assets/data/history.json` is built from [Jolpica](https://github.com/jolpica/jolpica-f1) data (CC BY-NC-SA 4.0), and `third_party/geolocator_android` is a copy of the [Baseflow plugin](https://pub.dev/packages/geolocator_android) (MIT) without Google Play Services.
 
 ---
 

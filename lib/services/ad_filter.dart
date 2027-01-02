@@ -1,3 +1,5 @@
+import '../core/edition.dart';
+
 /// Uygulama içi tarayıcıda reklamları ayıklar.
 ///
 /// webview_flutter ağ isteklerini kesmeye izin vermediği için bu, sayfanın
@@ -17,6 +19,7 @@ abstract final class AdFilter {
   ];
 
   static bool isAd(String url) {
+    if (isPlayEdition) return false;
     final host = Uri.tryParse(url)?.host.toLowerCase() ?? '';
     return host.isNotEmpty && _hosts.any(host.contains);
   }
